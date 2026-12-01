@@ -1,0 +1,1505 @@
+/* =============================================================================
+   AutoGasto UI kit — hoja de estilos única.
+
+   Extraída de src/index.css de MoneyTracker/AutoGasto, quedándose solo con lo
+   genérico (tokens, superficie, controles, layout) y dejando afuera todo lo
+   atado al dominio (.tx-*, .budget-*, .loan-*, .dashboard-*, .tg-*, .gmail-*).
+
+   Las clases que en el original tenían nombre de dominu pero comportamiento
+   genérico fueron renombradas — ver la tabla de equivalencias en el README.
+
+   Convenciones que sostienen todo esto:
+   - Un solo archivo CSS global. No hay CSS modules, styled-components ni
+     Tailwind: los componentes solo escriben className.
+   - --radius: 2px a propósito. El look es "casi cuadrado", no glass redondeado.
+   - Todo lo translúcido asume que hay un .gradient-bg atrás. Sobre un fondo
+     plano los bordes rgba(255,255,255,.2) casi no se ven.
+   - Dark-only. `color-scheme: light dark` está para que los controles nativos
+     (date pickers, autofill) no desentonen, no porque haya tema claro.
+   ============================================================================= */
+
+/* --- Tokens ---------------------------------------------------------------- */
+
+:root {
+  color-scheme: light dark;
+  font-family: 'Space Grotesk', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-heading: 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --radius: 2px;
+  --bg: #0b0d10;
+  --text: #e8eaed;
+  --danger: #ff6b6b;
+  --income: #4ade80;
+  --warning: #f5a623;
+  /* El azul de marca y el gradiente no son vars en el original (hay un solo
+     gradiente en toda la app). Acá sí, porque es lo primero que vas a querer
+     cambiar al llevarlo a otro proyecto. */
+  --brand: #1a1fb8;
+  --brand-text-hover: #f4f4ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-heading);
+}
+
+/* --- Superficie: gradiente diagonal + grano ---------------------------------
+   Se aplica como clase (no hardcodeada por página) para que login, shell y
+   modales compartan exactamente la misma superficie. */
+
+.gradient-bg {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 6% 94%, #ffd9ea 0%, rgba(255, 217, 234, 0) 38%),
+    linear-gradient(150deg, #1a1fb8 0%, #3a2fd6 32%, #6c3fe6 60%, #4433c8 100%);
+  background-size: 160% 160%;
+  animation: gradient-drift 24s ease-in-out infinite alternate;
+}
+
+@keyframes gradient-drift {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 60%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gradient-bg {
+    animation: none;
+  }
+}
+
+/* El grano es un SVG de turbulencia inline: no pide un request extra ni un
+   asset binario, y en overlay rompe el banding del gradiente. */
+.gradient-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 90px 90px;
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+/* --- Pantalla de auth / landing centrada ----------------------------------- */
+
+.auth-screen {
+  min-height: 100vh;
+  /* 100vh en mobile se calcula sin contar la barra de direcciones (o con
+     distinto criterio según el browser), así que el fondo se queda corto y
+     asoma el negro del body. 100dvh sigue el viewport visible real; los
+     browsers viejos ignoran esta línea y se quedan con el 100vh de arriba. */
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+}
+
+.auth-card {
+  position: relative;
+  /* z-index:1 pone la tarjeta por encima del ::before del grano. */
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 480px;
+}
+
+.auth-card h1 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: clamp(2.5rem, 7vw, 4rem);
+  line-height: 1.05;
+  color: white;
+  margin: 0 0 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.auth-card p {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 1rem;
+  line-height: 1.5;
+  max-width: 34ch;
+  margin: 0 auto;
+}
+
+.auth-note {
+  font-size: 0.85rem;
+}
+
+/* Botón sólido blanco con texto de marca: el CTA de la pantalla de login. */
+.auth-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.5rem 0;
+  padding: 0.8rem 1.5rem;
+  border-radius: var(--radius);
+  border: none;
+  background: white;
+  color: var(--brand);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.auth-btn:hover {
+  background: var(--brand-text-hover);
+}
+
+/* --- App shell: sidebar fija + contenido ----------------------------------- */
+
+.app-shell {
+  min-height: 100vh;
+  /* Mismo motivo que .auth-screen. */
+  min-height: 100dvh;
+  display: flex;
+  /* overflow:hidden es lo que obliga a que cualquier contenido ancho (tablas)
+     scrollee dentro de su propio .table-scroll en vez de desbordar la página. */
+  overflow: hidden;
+}
+
+.sidebar {
+  position: relative;
+  z-index: 1;
+  width: 240px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  padding: 1.25rem 1rem;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  transition: width 0.2s ease, padding 0.2s ease;
+}
+
+.sidebar.collapsed {
+  width: 68px;
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+}
+
+.sidebar-toggle {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  padding: 0.25rem;
+  margin-left: auto;
+}
+
+.sidebar-toggle:hover {
+  color: white;
+}
+
+.sidebar.collapsed .sidebar-toggle {
+  margin-left: 0;
+}
+
+.sidebar-toggle svg {
+  transform: rotate(90deg);
+  transition: transform 0.2s ease;
+}
+
+.sidebar.collapsed .sidebar-toggle svg {
+  transform: rotate(-90deg);
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.sidebar.collapsed .sidebar-brand {
+  justify-content: center;
+}
+
+.brand {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: white;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  color: rgba(255, 255, 255, 0.85);
+  text-decoration: none;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.nav-btn svg {
+  flex-shrink: 0;
+}
+
+.nav-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.nav-btn.active {
+  color: white;
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.sidebar-user {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.8rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.sidebar-user span {
+  overflow-wrap: break-word;
+}
+
+.sidebar-user button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  align-self: flex-start;
+  background: transparent;
+  border: 1px solid transparent;
+  color: white;
+  border-radius: var(--radius);
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.sidebar-user button:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Colapsada: se esconden las etiquetas (con transición) y queda todo centrado
+   mostrando solo íconos. Las etiquetas se animan por max-width, no por
+   display:none, para que la transición exista. */
+.nav-label {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 1;
+  transition: max-width 0.2s ease, opacity 0.15s ease;
+}
+
+.sidebar.collapsed .nav-label {
+  max-width: 0;
+  opacity: 0;
+}
+
+.sidebar.collapsed .nav-btn {
+  justify-content: center;
+  gap: 0;
+  padding: 0.6rem;
+}
+
+.sidebar.collapsed .sidebar-user {
+  align-items: center;
+}
+
+.sidebar.collapsed .sidebar-user button {
+  gap: 0;
+  align-self: center;
+}
+
+/* Solo visible en mobile (ver @media al final). Es un chevron que rota 180°,
+   no una hamburguesa. */
+.mobile-menu-toggle {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+.mobile-menu-toggle svg {
+  transition: transform 0.2s ease;
+}
+
+.mobile-menu-toggle.open svg {
+  transform: rotate(180deg);
+}
+
+.app-content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  padding: 1.5rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  color: white;
+  overflow-y: auto;
+}
+
+.app-content h2 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: white;
+}
+
+/* --- Encabezados de página ------------------------------------------------- */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+/* Separación extra antes de un heading que arranca otra sección de tabla. */
+.section-heading {
+  margin-top: 2rem;
+}
+
+/* --- Botones ----------------------------------------------------------------
+   Tres tratamientos, todos con border-radius: var(--radius), font-family:
+   inherit y cursor: pointer:
+     .btn                    translúcido (el default en casi toda la app)
+     .form-row > button      sólido con texto de marca (la acción principal)
+     .modal-actions .danger  rojo translúcido (confirmaciones destructivas)
+   -------------------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Variante destructiva sólida, para disparadores fuera de un modal. Adentro
+   de un diálogo el destructivo es translúcido (.modal-actions button.danger):
+   una versión sólida ahí se leía demasiado pesada en mobile. */
+.btn.danger {
+  background: rgba(255, 107, 107, 0.85);
+  border-color: transparent;
+  color: #2a0a0a;
+}
+
+.btn.danger:hover {
+  background: rgba(255, 107, 107, 1);
+}
+
+/* Botón cuadrado sin texto, para acciones a nivel fila en tablas. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.55);
+  border-radius: var(--radius);
+  padding: 0.3rem;
+  cursor: pointer;
+  margin-left: 0.4rem;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: white;
+}
+
+/* Toggle segmentado (Egreso/Ingreso, Mensual/Personalizado). */
+.type-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+.type-toggle button {
+  padding: 0.5rem 0.9rem;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.type-toggle button.active {
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+}
+
+/* Variante "en positivo" del estado activo, para el lado bueno de un toggle. */
+.type-toggle button.active.income {
+  background: rgba(74, 222, 128, 0.22);
+  color: var(--income);
+}
+
+/* Si el toggle son solo dos opciones dentro de un form vertical, que se
+   repartan el ancho en vez de quedar apretadas contra la izquierda. */
+.form-stack .type-toggle {
+  width: 100%;
+}
+
+.form-stack .type-toggle button {
+  flex: 1;
+}
+
+/* --- Inputs -----------------------------------------------------------------
+   En el proyecto original esta receta estaba copiada literal en tres lugares
+   (.tx-form input, .budget-form input, .tx-edit-form input) y esa duplicación
+   causó dos bugs de layout reales. Acá va una sola vez: usá .input suelto, o
+   poné el campo adentro de un .form-row / .form-stack y lo hereda.
+   Los checkbox quedan afuera a propósito (nativos, sin restylear).
+   -------------------------------------------------------------------------- */
+
+.input,
+.field input:not([type='checkbox']),
+.form-row input:not([type='checkbox']),
+.form-stack input:not([type='checkbox']) {
+  /* min-width:0 pisa el min-width:auto default de un flex item — sin esto un
+     input puede negarse a encoger por debajo de su ancho intrínseco y
+     desbordar el form en mobile, aunque width:100% diga lo contrario. */
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+.input::placeholder,
+.field input::placeholder,
+.form-row input::placeholder,
+.form-stack input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Números que se leen como dato (montos, cantidades) van en mono. */
+.mono-input {
+  font-family: var(--font-mono);
+}
+
+/* input[type=number] trae de fábrica las flechitas de incremento: un chip
+   negro sólido que no matchea nada y no se puede restylear, así que se ocultan. */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.field-error {
+  margin-top: 0.3rem;
+  color: var(--danger);
+  font-size: 0.78rem;
+}
+
+/* --- Formularios ------------------------------------------------------------
+   Dos layouts: .form-row (fila horizontal, la barra de "agregar algo" arriba
+   de una tabla) y .form-stack (columna, el form adentro de un modal).
+   -------------------------------------------------------------------------- */
+
+/* Acordeón opcional que colapsa un .form-row. */
+.form-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+  font-family: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.form-toggle svg:last-child {
+  margin-left: auto;
+  transition: transform 0.2s ease;
+}
+
+.form-toggle.open svg:last-child {
+  transform: rotate(180deg);
+}
+
+.form-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+/* Si lo usás con el acordeón, arranca en display:none y .open lo muestra.
+   Si no querés acordeón, usá .form-row.open fijo o borrá estas dos reglas. */
+.form-row:not(.open) {
+  display: none;
+}
+
+/* `>` a propósito: esto fija el *ancho* de los hijos directos (eje principal
+   = fila). Un input que vive adentro de .field NO es hijo directo — si este
+   selector lo alcanzara, como .field es flex-direction:column el mismo
+   flex-basis se reinterpretaría como *alto* y el input se estiraría 160px
+   para abajo. Es el pitfall más caro de este CSS: scopeá el sizing a hijos
+   directos cuando el DOM no es plano. */
+.form-row > input,
+.form-row > .select {
+  flex: 1 1 160px;
+}
+
+/* Wrapper para un campo que necesita algo más que el input (una etiqueta, un
+   .field-error debajo). */
+.field {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 160px;
+}
+
+/* .form-row estira sus hijos directos a la altura del más alto (align-items:
+   stretch, el default) — pero eso solo agranda el <div> .field, no el <input>
+   de adentro, que se queda con su alto natural y termina ~2px más bajo que un
+   input sin wrapper. flex:1 en el eje principal (vertical, porque .field es
+   column) hace que el input ocupe todo el alto ya estirado. */
+.field input {
+  flex: 1;
+}
+
+/* Solo el botón principal (hijo directo). Un descendant selector acá también
+   pegaría sobre el <button> del Select anidado, pisándole el translúcido por
+   tener más especificidad. */
+.form-row > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  border: none;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--brand);
+  font-weight: 700;
+  font-family: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.form-row > button:hover {
+  background: var(--brand-text-hover);
+}
+
+/* Layout vertical, para formularios adentro de un Modal. */
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 420px;
+}
+
+/* .field trae `flex: 1 1 160px` pensado para .form-row (fila), donde ese
+   flex-basis es un *ancho*. Acá el contenedor es columna, así que el mismo
+   valor sería un *alto* y el campo se estiraría a ocupar medio modal. */
+.form-stack > .field {
+  flex: 0 0 auto;
+}
+
+.form-stack-hint {
+  margin: -0.5rem 0 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+/* --- Select custom (ver Select.tsx) -----------------------------------------
+   Reemplaza al <select> nativo: el popup nativo lo dibuja el sistema y no se
+   puede restylear para que matchee el resto. DateField y cualquier otro
+   dropdown reusan estas mismas clases.
+   -------------------------------------------------------------------------- */
+
+.select {
+  position: relative;
+  /* Mismo motivo que .field: sin esto el trigger se queda con su alto natural
+     aunque .form-row estire este <div>. display:flex hace que
+     align-items:stretch estire el trigger. El panel no se ve afectado porque
+     es position:absolute, fuera del flujo. */
+  display: flex;
+}
+
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+  font-family: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.select-trigger svg {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.select-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.select-panel {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  /* A diferencia del trigger, este panel flota sobre contenido (una tabla),
+     no sobre el gradiente — con el translúcido de los inputs ese contenido se
+     transparenta y se mezcla con la lista. El fondo tiene que leerse sólido
+     incluso si el backdrop-filter no llega a renderizarse (pasa: queda
+     especificado pero no se aplica), por eso la opacidad base ya es alta y no
+     depende del blur. */
+  background: rgba(40, 32, 110, 0.94);
+  backdrop-filter: blur(10px);
+  color: white;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  /* Sin esto una lista larga se sigue dibujando más allá del viewport y no hay
+     forma de llegar a las opciones de abajo. */
+  max-height: 240px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) rgba(255, 255, 255, 0.08);
+}
+
+.select-panel::-webkit-scrollbar {
+  width: 8px;
+}
+
+.select-panel::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+}
+
+.select-panel::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+}
+
+.select-panel::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.select-panel li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.select-panel li svg {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.select-trigger-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.select-panel li:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.select-panel li.active {
+  background: rgba(255, 255, 255, 0.18);
+  font-weight: 600;
+}
+
+/* Fila informativa ("Buscando...", "Sin resultados"): mismo padding que una
+   opción real pero sin hover ni click, para no confundirla con una elegible. */
+.select-panel li.select-panel-status {
+  cursor: default;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.select-panel li.select-panel-status:hover {
+  background: transparent;
+}
+
+.select-option-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.select-option-delete {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  padding: 2px;
+}
+
+.select-option-delete:hover {
+  color: var(--danger);
+}
+
+.select-create-trigger {
+  color: rgba(255, 255, 255, 0.7);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  margin-top: 2px;
+  padding-top: 0.6rem;
+}
+
+.select-create-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  margin-top: 2px;
+  cursor: default;
+}
+
+.select-create-row input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius);
+  color: white;
+  padding: 0.3rem 0.5rem;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.select-create-row button {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  border-radius: var(--radius);
+  padding: 0.35rem;
+  cursor: pointer;
+}
+
+.select-create-row button:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* --- DateField (ver DateField.tsx) ------------------------------------------
+   Reemplaza a <input type="date"> en todos lados. Empezó como parche mobile:
+   iOS Safari pinta los segmentos día/mes/año más anchos que su propio
+   border-box en un form apilado y se sale de pantalla — es un bug de WebKit,
+   no algo arreglable desde CSS. Reusa las clases de .select y agrega solo la
+   grilla del calendario.
+   -------------------------------------------------------------------------- */
+
+.date-field-panel {
+  width: 260px;
+  padding: 0.6rem;
+  /* .select-panel pone max-height:240px + overflow pensando en listas — la
+     grilla del calendario (header + semana + hasta 6 filas) no entra y queda
+     recortada a mitad de mes. */
+  max-height: none;
+  overflow: visible;
+}
+
+.date-field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.date-field-header button {
+  background: none;
+  border: none;
+  color: white;
+  cursor: pointer;
+  padding: 0.2rem 0.5rem;
+  font-size: 1.1rem;
+  line-height: 1;
+  border-radius: var(--radius);
+}
+
+.date-field-header button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.date-field-weekdays,
+.date-field-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.date-field-weekdays span {
+  text-align: center;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.55);
+  padding: 0.25rem 0;
+}
+
+.date-field-days button {
+  background: none;
+  border: none;
+  color: white;
+  cursor: pointer;
+  padding: 0.4rem 0;
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.date-field-days button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.date-field-days button.active {
+  background: rgba(255, 255, 255, 0.18);
+  font-weight: 600;
+}
+
+/* --- Tablas -----------------------------------------------------------------
+   La tabla scrollea horizontalmente dentro de su wrapper, no en la página
+   (.app-shell tiene overflow:hidden). Las celdas son nowrap por lo mismo:
+   están pensadas para scrollear, no para envolver en una segunda línea.
+   -------------------------------------------------------------------------- */
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  /* Firefox no tiene ::-webkit-scrollbar; se estiliza acá aparte. */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) rgba(255, 255, 255, 0.08);
+}
+
+/* Chrome/Safari/Edge (desktop y Android). iOS Safari dibuja una scrollbar
+   overlay del sistema que ignora todo esto — ahí no hay forma de tocarla. */
+.table-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+
+.table-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.data-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+}
+
+.data-table th {
+  color: rgba(255, 255, 255, 0.65);
+  font-weight: 600;
+}
+
+/* Columna de acciones al final de la fila: que ocupe lo mínimo. */
+.cell-actions {
+  width: 1%;
+  text-align: right;
+}
+
+/* Importante: el flex va en un <span> adentro de la celda, nunca en el <td>.
+   Un <td> con display:flex deja de comportarse como celda y descoloca la fila
+   entera. Este error ya se cometió dos veces en el proyecto original. */
+.cell-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cell-inner svg {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+/* Montos y otros números que tienen que alinearse verticalmente. */
+.amount {
+  font-family: var(--font-mono);
+  letter-spacing: 0.03em;
+}
+
+.amount.income {
+  color: var(--income);
+}
+
+.amount.negative {
+  color: var(--danger);
+}
+
+.data-table td.amount,
+.data-table th.amount-header {
+  text-align: right;
+}
+
+/* Separador vertical entre grupos de columnas. */
+.data-table td.table-divider,
+.data-table th.table-divider {
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* --- Toolbar arriba de una tabla ------------------------------------------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.toolbar-right .select-trigger {
+  min-width: 160px;
+}
+
+.toolbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+
+.toolbar-nav button {
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: white;
+  font-family: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.toolbar-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.counter {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* --- Paginación ------------------------------------------------------------ */
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.pagination-size,
+.pagination-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pagination-size button,
+.pagination-nav button {
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: white;
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.pagination-size button.active {
+  background: rgba(255, 255, 255, 0.18);
+  font-weight: 700;
+}
+
+.pagination-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* --- Modal (ver Modal.tsx) --------------------------------------------------
+   Overlay propio, no <dialog> nativo ni librería: el panel usa la misma
+   .gradient-bg que el login y el shell, para que el diálogo se sienta parte
+   de la misma superficie en vez de un panel plano aparte.
+   -------------------------------------------------------------------------- */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(10, 8, 30, 0.55);
+}
+
+.modal-panel {
+  width: 100%;
+  max-width: 400px;
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: white;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.modal-panel-wide {
+  max-width: 720px;
+}
+
+.modal-panel .table-scroll {
+  margin-bottom: 1.25rem;
+}
+
+.modal-panel h3 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+}
+
+.modal-panel p {
+  margin: 0 0 1.25rem;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.modal-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.modal-actions button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.modal-actions button.primary {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: transparent;
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.modal-actions button.primary:hover {
+  background: var(--brand-text-hover);
+}
+
+/* Translúcido rojo, en el mismo idioma que el resto de los botones. Una
+   versión sólida se leía demasiado pesada en mobile. */
+.modal-actions button.danger {
+  background: rgba(255, 107, 107, 0.16);
+  border-color: rgba(255, 107, 107, 0.4);
+  color: var(--danger);
+}
+
+.modal-actions button.danger:hover {
+  background: rgba(255, 107, 107, 0.28);
+}
+
+/* Saca al destructivo a su propia fila completa (queda: Eliminar arriba,
+   Cancelar + Guardar juntos abajo). */
+.modal-actions-start {
+  flex: 1 0 100%;
+}
+
+/* Los dos que quedan abajo se reparten el ancho en vez de quedar angostos a la
+   derecha. El `~` limita esto a los diálogos que efectivamente tienen un
+   .modal-actions-start, sin tocar los confirms de dos botones. */
+.modal-actions-start ~ button {
+  flex: 1;
+}
+
+/* Panel de "cargando" bloqueante. */
+.modal-panel-sync {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.modal-panel-sync p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.modal-panel-sync svg {
+  animation: modal-spin 1s linear infinite;
+}
+
+@keyframes modal-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --- Paneles y grillas ----------------------------------------------------- */
+
+.panel {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.panel-header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.two-column-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+/* --- Icon picker (grilla de íconos, ver icons.tsx) -------------------------- */
+
+.icon-picker {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.5rem;
+}
+
+.icon-picker-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.7);
+  border-radius: var(--radius);
+  padding: 0.55rem;
+  cursor: pointer;
+}
+
+.icon-picker-option:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: white;
+}
+
+.icon-picker-option.active {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: transparent;
+  color: var(--brand);
+}
+
+/* --- Estados y marcadores -------------------------------------------------- */
+
+.empty-state {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.muted {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Puntito rojo antes de un texto: marca una fila que necesita atención sin
+   pelearse con el color del monto (que puede ser verde si es un ingreso). */
+.dot-marker {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--danger);
+  vertical-align: middle;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge.income {
+  border-color: rgba(74, 222, 128, 0.4);
+  background: rgba(74, 222, 128, 0.16);
+  color: var(--income);
+}
+
+.badge.warning {
+  border-color: rgba(245, 166, 35, 0.4);
+  background: rgba(245, 166, 35, 0.16);
+  color: var(--warning);
+}
+
+.badge.danger {
+  border-color: rgba(255, 107, 107, 0.4);
+  background: rgba(255, 107, 107, 0.16);
+  color: var(--danger);
+}
+
+/* --- Mobile (< 720px) -------------------------------------------------------
+   Tres cosas cambian juntas y son independientes entre sí: la sidebar pasa a
+   barra superior desplegable, los .form-row se apilan a ancho completo, y las
+   grillas de dos columnas pasan a una.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  .app-shell {
+    flex-direction: column;
+    /* Si esto queda en auto y el contenido es corto, asoma el negro del body
+       debajo del gradiente. */
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .sidebar,
+  .sidebar.collapsed {
+    position: relative;
+    width: 100%;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  /* El colapso a íconos es una preferencia de desktop; en mobile no aplica. */
+  .sidebar-toggle {
+    display: none;
+  }
+
+  .mobile-menu-toggle {
+    display: inline-flex;
+  }
+
+  .sidebar.collapsed .nav-label,
+  .nav-label {
+    max-width: 200px;
+    opacity: 1;
+  }
+
+  .sidebar-nav,
+  .sidebar-user {
+    display: none;
+  }
+
+  .sidebar.mobile-open .sidebar-nav,
+  .sidebar.mobile-open .sidebar-user {
+    display: flex;
+  }
+
+  .sidebar.collapsed .nav-btn,
+  .nav-btn {
+    justify-content: flex-start;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .app-content {
+    max-width: 100%;
+    padding: 1rem;
+  }
+
+  /* En fila con flex-wrap quedaba una grilla de 2 columnas desprolija en un
+     viewport angosto; apilado a ancho completo es más cómodo para tocar. */
+  .form-row.open {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-row > input,
+  .form-row > .select,
+  .form-row > .field,
+  .type-toggle,
+  .form-row > button {
+    width: 100%;
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+
+  .type-toggle button {
+    flex: 1;
+  }
+
+  .form-row > button {
+    margin-left: 0;
+    justify-content: center;
+  }
+
+  .pagination {
+    justify-content: flex-end;
+  }
+
+  .two-column-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .icon-picker {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
