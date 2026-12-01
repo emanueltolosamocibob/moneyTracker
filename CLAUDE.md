@@ -123,7 +123,7 @@ En su lugar queda **`src/components/SpyBenchmark.tsx`**, un solo número de refe
 
 ### Servicios e Impuestos
 
-`src/pages/ServicesTaxes.tsx` (`/services`) lista por año los egresos de las categorías "Servicios" e "Impuestos" (buscadas por nombre, sin importar mayúsculas — no hay id fijo), con filtro por categoría y por proveedor. El proveedor vive en `transactions.provider` (migración `0024`), una lista cerrada por check constraint que tiene que coincidir con `PROVIDERS` en la página. Los servicios se reconocen solos por el comercio (`match`) mientras no tengan proveedor guardado; los impuestos no, porque Rentas cobra el automotor y el inmobiliario con el mismo comercio — esos se asignan a mano con el `Select` de cada fila.
+`src/pages/ServicesTaxes.tsx` (`/services`) lista por año **solo los egresos de los proveedores de `PROVIDERS`** (`src/lib/providers.ts`: Aguas Cordobesas, Ecogas, EPEC, y auto/inmueble × municipal/provincial), **sin importar la categoría** — es decisión del usuario: la sección es por proveedor, no un listado de las categorías Servicios/Impuestos (que tienen cosas como Claro o impuestos de la tarjeta que no van acá), y el impuesto municipal del auto, por ejemplo, está cargado en Transporte. El proveedor vive en `transactions.provider` (migración `0024`, lista cerrada por check constraint que tiene que coincidir con `PROVIDERS`). `providerFor` usa el guardado o, si no hay, lo reconoce por el comercio (`match`; la contribución municipal del auto por la patente en el comercio). Lo que no se reconoce solo se asigna desde el modal de edición de Transacciones, y el `Select` de cada fila de la sección permite corregirlo.
 
 ### UI conventions: colors, fonts, buttons, inputs, dialogs, scrollbars
 
