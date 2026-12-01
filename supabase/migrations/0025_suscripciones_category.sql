@@ -48,3 +48,12 @@ from public.categories c
 where c.user_id = m.user_id
   and c.name = 'Transporte'
   and m.merchant_key ~* '^\s*uber\s*$';
+
+-- Pagos a la Municipalidad de Córdoba sin patente en el comercio: el usuario
+-- confirmó que son de la contribución del auto. providerFor no los reconoce
+-- solos (podrían ser del inmueble), así que se guarda el proveedor.
+update public.transactions
+set provider = 'auto_municipal'
+where type = 'expense'
+  and provider is null
+  and merchant ~* 'municipalidaddeco';
