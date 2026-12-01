@@ -1,7 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getUserIdFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
 import { extractDisplayFields } from '../_lib/parseSignal.js'
-import { createPriceLookup, getDayChangePct, type DayChange } from '../_lib/priceHistory.js'
+import { createPriceLookup, getDayChangePct, resolveSeries, type DayChange } from '../_lib/priceHistory.js'
+import { evaluateRebound } from '../_lib/rebound.js'
 
 const DEFAULT_DAYS = 90
 const MAX_DAYS = 365
@@ -40,7 +41,74 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
+  if (req.query.view === 'rebounds') {
+    await handleRebounds(res, userId, chatId)
+    return
+  }
+
   await handleGet(req, res, userId, chatId)
+}
+
+const REBOUND_ALERT_DAYS = 180
+// Un año de velas: alcanza para el historial del patrón (~250 ruedas) y para
+// las 20 ruedas previas a la racha.
+const REBOUND_HISTORY_DAYS = 365
+
+// "Candidatos de rebote" (src/components/ReboundCandidates.tsx): símbolos de
+// las alertas de compra de los últimos 180 días, abiertas o cerradas, que hoy
+// cumplen el patrón de api/_lib/rebound.ts. Vista del GET en vez de un
+// archivo nuevo por el tope de 12 funciones del plan Hobby.
+async function handleRebounds(res: VercelResponse, userId: string, chatId: string) {
+  const { data: signals, error } = await supabaseAdmin()
+    .from('trade_signals')
+    .select('ticker, posted_at, raw_text')
+    .eq('user_id', userId)
+    .eq('chat_id', chatId)
+    .eq('kind', 'buy')
+    .not('ticker', 'is', null)
+    .gte('posted_at', new Date(Date.now() - REBOUND_ALERT_DAYS * 86_400_000).toISOString())
+    .order('posted_at', { ascending: false })
+  if (error) {
+    res.status(500).json({ error: error.message })
+    return
+  }
+
+  // Una fila por símbolo, con su alerta más reciente (viene ordenado desc).
+  const latestByTicker = new Map<string, { posted_at: string; raw_text: string }>()
+  for (const s of signals ?? []) {
+    const ticker = (s.ticker as string).trim().toUpperCase()
+    if (!latestByTicker.has(ticker)) latestByTicker.set(ticker, s)
+  }
+
+  const fromMs = Date.now() - REBOUND_HISTORY_DAYS * 86_400_000
+  const results = await Promise.all(
+    [...latestByTicker].map(async ([ticker, signal]) => {
+      // .BA primero y el ticker pelado de fallback, igual que "% desde la
+      // alerta": para CEDEARs sin serie diaria en Yahoo se evalúa el papel de
+      // Nueva York, cuya variación porcentual es comparable.
+      const bars = await resolveSeries(ticker, fromMs, Date.now())
+      if (!bars) return { ticker, bars: null }
+      const last = bars[bars.length - 1]
+      return {
+        ticker,
+        bars,
+        candidate: {
+          ticker,
+          companyName: extractDisplayFields(signal.raw_text).companyName,
+          alertDate: signal.posted_at.slice(0, 10),
+          lastDate: last.date,
+          lastClose: last.close,
+          ...evaluateRebound(bars),
+        },
+      }
+    }),
+  )
+
+  res.status(200).json({
+    checked: results.length,
+    withoutData: results.filter((r) => !r.bars).map((r) => r.ticker),
+    candidates: results.flatMap((r) => (r.candidate?.setup ? [r.candidate] : [])),
+  })
 }
 
 // Alerta de compra cargada a mano (botón "+ Agregar alerta"), sin mensaje

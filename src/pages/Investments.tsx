@@ -9,6 +9,7 @@ import SymbolAnalysis from '../components/SymbolAnalysis'
 import DateField from '../components/DateField'
 import TelegramAlerts from '../components/TelegramAlerts'
 import SpyBenchmark from '../components/SpyBenchmark'
+import ReboundCandidates from '../components/ReboundCandidates'
 
 // El bloque de alertas de Telegram / benchmark de SPY está atado a una sola
 // cuenta de Telegram (TELEGRAM_SESSION, ver CLAUDE.md) y no es multi-tenant
@@ -672,6 +673,8 @@ export default function Investments() {
       {user?.email === TELEGRAM_FEATURE_EMAIL && (
         <>
           <TelegramAlerts />
+
+          <ReboundCandidates />
 
           <SpyBenchmark />
         </>
