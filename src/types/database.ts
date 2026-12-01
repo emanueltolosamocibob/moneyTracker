@@ -48,8 +48,6 @@ export interface Transaction {
   // cualquier otra transacción. on delete cascade en la FK: borrar el
   // loan_payment (o el préstamo entero) borra también esta fila.
   loan_payment_id: string | null
-  // Solo para Servicios/Impuestos — ver PROVIDERS en ServicesTaxes.tsx.
-  provider: string | null
   created_at: string
 }
 

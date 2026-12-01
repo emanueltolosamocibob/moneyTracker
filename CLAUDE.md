@@ -121,10 +121,6 @@ En su lugar queda **`src/components/SpyBenchmark.tsx`**, un solo número de refe
 
 **Todo este bloque (`TelegramAlerts` + `SpyBenchmark` en `Investments.tsx`) está oculto detrás de un chequeo de email** (`TELEGRAM_FEATURE_EMAIL` en `Investments.tsx`, hardcodeado — hoy solo existe una cuenta real). Es intencional: la feature está atada a una sola cuenta de Telegram (`TELEGRAM_SESSION`), así que no tiene sentido que la vea un usuario de prueba distinto (p. ej. un tester agregado para probar el login de Google). **Es un gate solo de UI** — los endpoints (`/api/telegram/*`, `/api/investments/spy-benchmark.ts`) siguen respondiendo a cualquier JWT válido; no exponen datos ajenos (todo sigue escopeado por `user_id`), pero si otra cuenta llamara a `/api/telegram/sync` sí dispararía un sync real contra el mismo canal bajo su propio `user_id`. Si en algún momento hay más de una cuenta real usando la app, esto necesita un candado del lado del servidor también, no solo ocultar el componente.
 
-### Servicios e Impuestos
-
-`src/pages/ServicesTaxes.tsx` (`/services`) lista por año los egresos de las categorías "Servicios" e "Impuestos" (buscadas por nombre, sin importar mayúsculas — no hay id fijo), con filtro por categoría y por proveedor. El proveedor vive en `transactions.provider` (migración `0024`), una lista cerrada por check constraint que tiene que coincidir con `PROVIDERS` en la página. Los servicios se reconocen solos por el comercio (`match`) mientras no tengan proveedor guardado; los impuestos no, porque Rentas cobra el automotor y el inmobiliario con el mismo comercio — esos se asignan a mano con el `Select` de cada fila.
-
 ### UI conventions: colors, fonts, buttons, inputs, dialogs, scrollbars
 
 All of this lives in the one global `src/index.css` (no CSS modules, no styled-components, no Tailwind) — every page/component just reaches for these shared classes rather than writing its own variant. When adding a new form or panel, match these instead of inventing new styles.
