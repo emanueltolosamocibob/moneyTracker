@@ -2712,6 +2712,26 @@ input[type='number'] {
   letter-spacing: 0.04em;
 }
 
+/* Resumen de noticias de un candidato de rebote: una fila que ocupa toda la
+   tabla, así que sí tiene que cortar líneas (las celdas de .tx-table son
+   nowrap). */
+.tx-table td.rebound-news {
+  white-space: normal;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.rebound-news-sources {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.rebound-news-sources a {
+  color: inherit;
+}
+
 /* Las celdas de .tx-table son nowrap (están pensadas para scrollear, no para
    wrapear), así que el motivo — que es texto libre y puede ser largo — se corta
    con ellipsis y queda completo en el title. */

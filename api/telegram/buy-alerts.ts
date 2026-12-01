@@ -3,6 +3,7 @@ import { getUserIdFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
 import { extractDisplayFields } from '../_lib/parseSignal.js'
 import { createPriceLookup, getDayChangePct, resolveSeries, type DayChange } from '../_lib/priceHistory.js'
 import { evaluateRebound } from '../_lib/rebound.js'
+import { explainDrop } from '../_lib/reboundNews.js'
 
 const DEFAULT_DAYS = 90
 const MAX_DAYS = 365
@@ -45,6 +46,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await handleRebounds(res, userId, chatId)
     return
   }
+  if (req.query.view === 'rebound-news') {
+    await handleReboundNews(req, res)
+    return
+  }
 
   await handleGet(req, res, userId, chatId)
 }
@@ -53,62 +58,132 @@ const REBOUND_ALERT_DAYS = 180
 // Un año de velas: alcanza para el historial del patrón (~250 ruedas) y para
 // las 20 ruedas previas a la racha.
 const REBOUND_HISTORY_DAYS = 365
+// Universo "de mercado", además de las alertas: los papeles más operados de
+// ByMA. Liquidez a propósito (se entra y sale en 1-2 ruedas) y acotado porque
+// cada símbolo es una llamada a Yahoo, que limita por ráfaga.
+const REBOUND_TOP_CEDEARS = 40
+const REBOUND_TOP_STOCKS = 15
+const YAHOO_CONCURRENCY = 6
+
+interface Data912Row {
+  symbol: string
+  v?: number | null
+  c?: number | null
+}
+
+// Los N símbolos con más monto operado hoy (nominales × precio) en una lista
+// de data912. Cada papel aparece también en dólares (sufijo D) y cable (C):
+// esas variantes se descartan, porque son el mismo papel.
+async function mostTraded(list: 'arg_cedears' | 'arg_stocks', n: number): Promise<string[]> {
+  try {
+    const res = await fetch(`https://data912.com/live/${list}`)
+    if (!res.ok) return []
+    const rows = (await res.json()) as Data912Row[]
+    const symbols = new Set(rows.map((r) => r.symbol))
+    return rows
+      .filter((r) => !(/[DC]$/.test(r.symbol) && symbols.has(r.symbol.slice(0, -1))))
+      .sort((a, b) => (b.v ?? 0) * (b.c ?? 0) - (a.v ?? 0) * (a.c ?? 0))
+      .slice(0, n)
+      .map((r) => r.symbol.toUpperCase())
+  } catch {
+    return []
+  }
+}
+
+async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++
+        out[i] = await fn(items[i])
+      }
+    }),
+  )
+  return out
+}
 
 // "Candidatos de rebote" (src/components/ReboundCandidates.tsx): símbolos de
-// las alertas de compra de los últimos 180 días, abiertas o cerradas, que hoy
-// cumplen el patrón de api/_lib/rebound.ts. Vista del GET en vez de un
-// archivo nuevo por el tope de 12 funciones del plan Hobby.
+// las alertas de compra de los últimos 180 días (abiertas o cerradas) más los
+// más operados de ByMA, que hoy cumplen el patrón de api/_lib/rebound.ts.
+// Vista del GET en vez de un archivo nuevo por el tope de 12 funciones.
 async function handleRebounds(res: VercelResponse, userId: string, chatId: string) {
-  const { data: signals, error } = await supabaseAdmin()
-    .from('trade_signals')
-    .select('ticker, posted_at, raw_text')
-    .eq('user_id', userId)
-    .eq('chat_id', chatId)
-    .eq('kind', 'buy')
-    .not('ticker', 'is', null)
-    .gte('posted_at', new Date(Date.now() - REBOUND_ALERT_DAYS * 86_400_000).toISOString())
-    .order('posted_at', { ascending: false })
-  if (error) {
-    res.status(500).json({ error: error.message })
+  const [signalsResult, cedears, stocks] = await Promise.all([
+    supabaseAdmin()
+      .from('trade_signals')
+      .select('ticker, posted_at, raw_text')
+      .eq('user_id', userId)
+      .eq('chat_id', chatId)
+      .eq('kind', 'buy')
+      .not('ticker', 'is', null)
+      .gte('posted_at', new Date(Date.now() - REBOUND_ALERT_DAYS * 86_400_000).toISOString())
+      .order('posted_at', { ascending: false }),
+    mostTraded('arg_cedears', REBOUND_TOP_CEDEARS),
+    mostTraded('arg_stocks', REBOUND_TOP_STOCKS),
+  ])
+  if (signalsResult.error) {
+    res.status(500).json({ error: signalsResult.error.message })
     return
   }
 
   // Una fila por símbolo, con su alerta más reciente (viene ordenado desc).
-  const latestByTicker = new Map<string, { posted_at: string; raw_text: string }>()
-  for (const s of signals ?? []) {
+  const alertByTicker = new Map<string, { posted_at: string; raw_text: string }>()
+  for (const s of signalsResult.data ?? []) {
     const ticker = (s.ticker as string).trim().toUpperCase()
-    if (!latestByTicker.has(ticker)) latestByTicker.set(ticker, s)
+    if (!alertByTicker.has(ticker)) alertByTicker.set(ticker, s)
   }
+  const tickers = [...new Set([...alertByTicker.keys(), ...cedears, ...stocks])]
 
   const fromMs = Date.now() - REBOUND_HISTORY_DAYS * 86_400_000
-  const results = await Promise.all(
-    [...latestByTicker].map(async ([ticker, signal]) => {
-      // .BA primero y el ticker pelado de fallback, igual que "% desde la
-      // alerta": para CEDEARs sin serie diaria en Yahoo se evalúa el papel de
-      // Nueva York, cuya variación porcentual es comparable.
-      const bars = await resolveSeries(ticker, fromMs, Date.now())
-      if (!bars) return { ticker, bars: null }
-      const last = bars[bars.length - 1]
-      return {
+  const results = await mapLimited(tickers, YAHOO_CONCURRENCY, async (ticker) => {
+    // .BA primero y el ticker pelado de fallback, igual que "% desde la
+    // alerta": para CEDEARs sin serie diaria en Yahoo se evalúa el papel de
+    // Nueva York, cuya variación porcentual es comparable.
+    const bars = await resolveSeries(ticker, fromMs, Date.now())
+    if (!bars) return { ticker, candidate: null }
+    const evaluation = evaluateRebound(bars)
+    if (!evaluation.setup) return { ticker, candidate: undefined }
+    const alert = alertByTicker.get(ticker)
+    return {
+      ticker,
+      candidate: {
         ticker,
-        bars,
-        candidate: {
-          ticker,
-          companyName: extractDisplayFields(signal.raw_text).companyName,
-          alertDate: signal.posted_at.slice(0, 10),
-          lastDate: last.date,
-          lastClose: last.close,
-          ...evaluateRebound(bars),
-        },
-      }
-    }),
-  )
+        source: alert ? 'alert' : 'market',
+        companyName: alert ? extractDisplayFields(alert.raw_text).companyName : null,
+        alertDate: alert ? alert.posted_at.slice(0, 10) : null,
+        streakStartDate: bars[bars.length - 1 - evaluation.setup.streakDays].date,
+        lastDate: bars[bars.length - 1].date,
+        lastClose: bars[bars.length - 1].close,
+        ...evaluation,
+      },
+    }
+  })
 
   res.status(200).json({
     checked: results.length,
-    withoutData: results.filter((r) => !r.bars).map((r) => r.ticker),
-    candidates: results.flatMap((r) => (r.candidate?.setup ? [r.candidate] : [])),
+    checkedAlerts: alertByTicker.size,
+    withoutData: results.filter((r) => r.candidate === null).map((r) => r.ticker),
+    candidates: results.flatMap((r) => (r.candidate ? [r.candidate] : [])),
   })
+}
+
+// Botón "¿Hay noticias?" de cada candidato: Gemini con búsqueda web resume si
+// hay una causa concreta detrás de la baja (ver api/_lib/reboundNews.ts).
+async function handleReboundNews(req: VercelRequest, res: VercelResponse) {
+  const ticker = typeof req.query.ticker === 'string' ? req.query.ticker.trim().toUpperCase() : ''
+  const since = parseDateParam(req.query.since)
+  const name = typeof req.query.name === 'string' ? req.query.name.trim().slice(0, 80) : ''
+  if (!/^[A-Z0-9.]{1,10}$/.test(ticker) || !since) {
+    res.status(400).json({ error: 'Símbolo o fecha inválidos.' })
+    return
+  }
+  try {
+    res.status(200).json(await explainDrop(ticker, name || null, since))
+  } catch (err) {
+    console.error('explainDrop falló', err)
+    res.status(502).json({ error: 'No se pudo consultar a Gemini (puede ser el límite de la cuota gratis). Probá en un rato.' })
+  }
 }
 
 // Alerta de compra cargada a mano (botón "+ Agregar alerta"), sin mensaje
