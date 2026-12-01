@@ -240,6 +240,28 @@ export default function ReboundCandidates() {
         </div>
       )}
 
+      {data && data.candidates.length > 0 && (
+        <div className="rebound-help">
+          <strong>Cómo leer &quot;1 rueda después&quot; y &quot;2 ruedas después&quot;</strong>
+          <p>
+            Si en el último año hubieras entrado en el papel cada vez que hizo este mismo patrón, al cierre de la 3.ª
+            rueda bajista, esto es cómo te habría ido al cierre del día siguiente (o de dos días después).
+          </p>
+          <ul>
+            <li>El primer número es el rendimiento promedio de esas entradas.</li>
+            <li>&quot;Subió X%&quot; es la proporción de esas veces en que cerró por encima del precio de entrada.</li>
+          </ul>
+          <p>
+            Por ejemplo, &quot;+0,9% · subió 80%&quot; con 10 veces en el año: en promedio ganó 0,9%, y en 8 de las 10
+            veces cerró arriba.
+          </p>
+          <p className="tg-muted">
+            Mide cierres, no el máximo de la rueda. Con pocas veces (columna &quot;Veces en 1 año&quot;) el número pesa
+            poco. Es lo que pasó antes, no un pronóstico.
+          </p>
+        </div>
+      )}
+
       {data && data.withoutData.length > 0 && (
         <p className="tg-meta">Sin serie de precios: {data.withoutData.join(', ')}.</p>
       )}

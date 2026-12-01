@@ -2732,6 +2732,26 @@ input[type='number'] {
   color: inherit;
 }
 
+/* Recuadro que explica las columnas de historial de Candidatos de rebote. */
+.rebound-help {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.rebound-help p,
+.rebound-help ul {
+  margin: 0.5rem 0 0;
+}
+
+.rebound-help ul {
+  padding-left: 1.2rem;
+}
+
 /* Las celdas de .tx-table son nowrap (están pensadas para scrollear, no para
    wrapear), así que el motivo — que es texto libre y puede ser largo — se corta
    con ellipsis y queda completo en el title. */
