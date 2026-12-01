@@ -8,7 +8,6 @@ import Select from '../components/Select'
 import Modal from '../components/Modal'
 import DateField from '../components/DateField'
 import { getCategoryIcon } from '../lib/categoryIcons'
-import { PROVIDERS } from '../lib/providers'
 
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   credit_card: 'Crédito',
@@ -164,7 +163,6 @@ export default function Transactions() {
   const [editOccurredAt, setEditOccurredAt] = useState('')
   const [editMerchant, setEditMerchant] = useState('')
   const [editCategoryId, setEditCategoryId] = useState('')
-  const [editProvider, setEditProvider] = useState('')
   const [editIncomeSourceId, setEditIncomeSourceId] = useState('')
   const [editPaymentMethod, setEditPaymentMethod] = useState<PaymentMethod | ''>('')
   const [editCardLast4, setEditCardLast4] = useState('')
@@ -372,7 +370,6 @@ export default function Transactions() {
     setEditOccurredAt(isoToDateInput(t.occurred_at))
     setEditMerchant(t.merchant ?? '')
     setEditCategoryId(t.category_id ?? '')
-    setEditProvider(t.provider ?? '')
     setEditIncomeSourceId(t.income_source_id ?? '')
     setEditPaymentMethod(t.payment_method ?? '')
     setEditCardLast4(t.card_last4 ?? '')
@@ -396,7 +393,6 @@ export default function Transactions() {
         amount: centsToNumber(editAmountDigits),
         merchant: isIncome ? null : editMerchant || null,
         category_id: isIncome ? null : editCategoryId || null,
-        provider: isIncome ? null : editProvider || null,
         income_source_id: isIncome ? editIncomeSourceId || null : null,
         occurred_at: dateInputToISO(editOccurredAt),
         type: editType,
@@ -760,12 +756,6 @@ export default function Transactions() {
                   options={categories.map((c) => ({ value: c.id, label: c.name, icon: getCategoryIcon(c.name, c.icon) }))}
                   onCreate={handleCreateCategory}
                   createLabel="Agregar categoría"
-                />
-                <Select
-                  value={editProvider}
-                  onChange={setEditProvider}
-                  placeholder="Proveedor (Servicios e Impuestos)"
-                  options={[{ value: '', label: 'Ninguno' }, ...PROVIDERS]}
                 />
                 <Select
                   value={editPaymentMethod}
