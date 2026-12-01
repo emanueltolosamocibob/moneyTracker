@@ -2,9 +2,9 @@ import { Fragment, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { openTickerTabs, tradingViewUrl } from '../lib/tradingView'
 
-interface ReturnStat {
-  n: number
-  upRatePct: number
+interface ReboundHistory {
+  trades: number
+  wins: number
   avgPct: number
 }
 
@@ -17,9 +17,7 @@ interface Candidate {
   lastDate: string
   lastClose: number
   setup: { streakDays: number; dropPct: number; priorPct: number }
-  occurrences: number
-  day1: ReturnStat | null
-  day2: ReturnStat | null
+  history: ReboundHistory | null
 }
 
 interface ReboundResponse {
@@ -57,12 +55,13 @@ function formatDate(date: string) {
   return new Date(y, m - 1, d).toLocaleDateString('es-AR')
 }
 
-function StatCell({ stat }: { stat: ReturnStat | null }) {
-  if (!stat) return <span className="tg-muted">—</span>
+function HistoryCell({ history }: { history: ReboundHistory | null }) {
+  if (!history) return <span className="tg-muted">sin casos</span>
   return (
     <>
-      <span className={stat.avgPct >= 0 ? 'tg-hit' : 'tg-miss'}>{formatPct(stat.avgPct)}</span>{' '}
-      <span className="tg-muted">· subió {Math.round(stat.upRatePct)}%</span>
+      {history.wins} de {history.trades}{' '}
+      <span className="tg-muted">·</span>{' '}
+      <span className={history.avgPct >= 0 ? 'tg-hit' : 'tg-miss'}>{formatPct(history.avgPct)} prom.</span>
     </>
   )
 }
@@ -128,10 +127,9 @@ export default function ReboundCandidates() {
         <h3>Candidatos de rebote</h3>
       </div>
       <p className="tg-meta">
-        Símbolos de las alertas de los últimos 180 días y los más operados de ByMA (40 CEDEARs y 15 acciones) con 3 o
+        Símbolos de las alertas de los últimos 180 días y los más operados de ByMA (40 CEDEARs y 15 acciones) con 2 o
         más ruedas bajistas seguidas, una caída de entre 3% y 12% en la racha, y sin bajar más de 5% en las 20 ruedas
-        anteriores. El historial mide, en el último año del papel, el cierre 1 y 2 ruedas después de la 3.ª baja.
-        &quot;Noticias&quot; busca con Gemini si hay una causa concreta detrás de la baja. Describe lo que hizo el
+        anteriores. &quot;Noticias&quot; busca con Gemini si hay una causa concreta detrás de la baja. Describe lo que hizo el
         papel, no es una recomendación.
       </p>
 
@@ -154,9 +152,7 @@ export default function ReboundCandidates() {
                 <th className="tx-amount-header">Racha</th>
                 <th className="tx-amount-header">Caída</th>
                 <th className="tx-amount-header">20 ruedas previas</th>
-                <th className="tx-amount-header">Veces en 1 año</th>
-                <th className="tx-amount-header">1 rueda después</th>
-                <th className="tx-amount-header">2 ruedas después</th>
+                <th className="tx-amount-header">Rebote histórico</th>
                 <th>Último cierre</th>
                 <th />
               </tr>
@@ -184,12 +180,8 @@ export default function ReboundCandidates() {
                       <td className="tx-amount">{c.setup.streakDays} ruedas</td>
                       <td className="tx-amount tg-miss">{formatPct(c.setup.dropPct)}</td>
                       <td className="tx-amount">{formatPct(c.setup.priorPct)}</td>
-                      <td className="tx-amount">{c.occurrences}</td>
                       <td className="tx-amount">
-                        <StatCell stat={c.day1} />
-                      </td>
-                      <td className="tx-amount">
-                        <StatCell stat={c.day2} />
+                        <HistoryCell history={c.history} />
                       </td>
                       <td>{formatDate(c.lastDate)}</td>
                       <td>
@@ -205,7 +197,7 @@ export default function ReboundCandidates() {
                     </tr>
                     {state && !state.loading && (
                       <tr>
-                        <td colSpan={10} className="rebound-news">
+                        <td colSpan={8} className="rebound-news">
                           {'error' in state ? (
                             <span className="error">{state.error}</span>
                           ) : (
@@ -242,22 +234,19 @@ export default function ReboundCandidates() {
 
       {data && data.candidates.length > 0 && (
         <div className="rebound-help">
-          <strong>Cómo leer &quot;1 rueda después&quot; y &quot;2 ruedas después&quot;</strong>
+          <strong>Cómo leer &quot;Rebote histórico&quot;</strong>
           <p>
-            Si en el último año hubieras entrado en el papel cada vez que hizo este mismo patrón, al cierre de la 3.ª
-            rueda bajista, esto es cómo te habría ido al cierre del día siguiente (o de dos días después).
+            Es lo que habría pasado en el último año si cada vez que el papel hizo este mismo patrón hubieras entrado al
+            cierre de ese día y seguido esta regla: si al día siguiente cierra arriba, salís ahí; si no, salís al cierre
+            del segundo día.
           </p>
           <ul>
-            <li>El primer número es el rendimiento promedio de esas entradas.</li>
-            <li>&quot;Subió X%&quot; es la proporción de esas veces en que cerró por encima del precio de entrada.</li>
+            <li>&quot;8 de 10&quot;: el patrón apareció 10 veces y en 8 la salida fue con ganancia.</li>
+            <li>&quot;+0,9% prom.&quot;: el resultado promedio de esas 10 operaciones, ganadoras y perdedoras.</li>
           </ul>
-          <p>
-            Por ejemplo, &quot;+0,9% · subió 80%&quot; con 10 veces en el año: en promedio ganó 0,9%, y en 8 de las 10
-            veces cerró arriba.
-          </p>
           <p className="tg-muted">
-            Mide cierres, no el máximo de la rueda. Con pocas veces (columna &quot;Veces en 1 año&quot;) el número pesa
-            poco. Es lo que pasó antes, no un pronóstico.
+            Mide cierres, no el máximo de la rueda. Con pocos casos el número pesa poco. Es lo que pasó antes, no un
+            pronóstico.
           </p>
         </div>
       )}
