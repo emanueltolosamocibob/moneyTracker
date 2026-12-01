@@ -10,6 +10,7 @@ import Budgets from './pages/Budgets'
 import Investments from './pages/Investments'
 import Loans from './pages/Loans'
 import Goals from './pages/Goals'
+import ServicesTaxes from './pages/ServicesTaxes'
 import Settings from './pages/Settings'
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="transactions" element={<Transactions />} />
           <Route path="budgets" element={<Budgets />} />
+          <Route path="services" element={<ServicesTaxes />} />
           <Route path="investments" element={<Investments />} />
           <Route path="loans" element={<Loans />} />
           <Route path="goals" element={<Goals />} />
