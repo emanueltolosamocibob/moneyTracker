@@ -114,7 +114,7 @@ async function fetchYahooBars(ticker: string, fromMs: number, toMs: number): Pro
 // el mismo nombre) — al revés, la primera coincidencia sería casi siempre la
 // de Nueva York y estaríamos evaluando la señal contra el papel equivocado, en
 // otra moneda.
-async function resolveSeries(symbol: string, fromMs: number, toMs: number): Promise<DailyClose[] | null> {
+export async function resolveSeries(symbol: string, fromMs: number, toMs: number): Promise<DailyClose[] | null> {
   const clean = symbol.trim().toUpperCase()
   if (!clean) return null
   const bars = await firstUsableBars([`${clean}.BA`, clean], fromMs, toMs)
