@@ -12,6 +12,7 @@ import {
   IconSettings,
   IconTrendingUp,
   IconWallet,
+  IconZap,
 } from './icons'
 
 const COLLAPSE_KEY = 'sidebarCollapsed'
@@ -85,6 +86,9 @@ export default function Layout() {
           </NavLink>
           <NavLink to="/goals" className="nav-btn">
             <IconPiggyBank /> <span className="nav-label">Objetivos</span>
+          </NavLink>
+          <NavLink to="/bills" className="nav-btn">
+            <IconZap /> <span className="nav-label">Pagos</span>
           </NavLink>
           <NavLink to="/settings" className="nav-btn">
             <IconSettings /> <span className="nav-label">Configuración</span>

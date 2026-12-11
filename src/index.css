@@ -2957,6 +2957,54 @@ input[type='number'] {
 
 /* Mobile: la sidebar pasa de columna lateral fija a una barra superior
    colapsable, para no comerse ancho de pantalla en un viewport angosto. */
+/* Pagos (Bills.tsx) */
+.bills-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.bills-toolbar > .gmail-scan-btn {
+  margin-left: auto;
+}
+
+.bills-month {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.bills-month strong {
+  min-width: 9.5rem;
+  text-align: center;
+}
+
+.bills-property {
+  margin-bottom: 1.5rem;
+}
+
+.bills-property h3 {
+  margin: 0 0 0.5rem;
+}
+
+.bills-property .tx-table-scroll + .tx-table-scroll {
+  margin-top: 0.75rem;
+}
+
+.bills-table th:first-child {
+  width: 40%;
+}
+
+.bills-table td:last-child {
+  text-align: right;
+}
+
+.bills-table .tg-hit svg {
+  vertical-align: -2px;
+}
+
 @media (max-width: 720px) {
   .app-shell {
     flex-direction: column;
