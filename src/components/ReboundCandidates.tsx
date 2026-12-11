@@ -5,7 +5,7 @@ import { openTickerTabs, tradingViewUrl } from '../lib/tradingView'
 interface ReboundHistory {
   trades: number
   wins: number
-  avgPct: number
+  avgWinPct: number | null
 }
 
 interface Candidate {
@@ -59,15 +59,19 @@ function HistoryCell({ history }: { history: ReboundHistory | null }) {
   if (!history) return <span className="tg-muted">sin casos</span>
   return (
     <>
-      {history.wins} de {history.trades}{' '}
-      <span className="tg-muted">·</span>{' '}
-      <span className={history.avgPct >= 0 ? 'tg-hit' : 'tg-miss'}>{formatPct(history.avgPct)} prom.</span>
+      {history.wins} de {history.trades}
+      {history.avgWinPct != null && (
+        <>
+          {' '}
+          <span className="tg-muted">·</span> <span className="tg-hit">{formatPct(history.avgWinPct)} prom.</span>
+        </>
+      )}
     </>
   )
 }
 
 // Papeles de las alertas de los últimos 180 días y los más operados de ByMA
-// que vienen de 3+ ruedas bajistas sin estar en picada, y cómo le fue a ese
+// que vienen de 2+ ruedas bajistas sin estar en picada, y cómo le fue a ese
 // patrón en el último año del papel. La lógica vive en api/_lib/rebound.ts;
 // "Noticias" pide a Gemini (api/_lib/reboundNews.ts) si hay una causa detrás.
 export default function ReboundCandidates() {
@@ -242,7 +246,7 @@ export default function ReboundCandidates() {
           </p>
           <ul>
             <li>&quot;8 de 10&quot;: el patrón apareció 10 veces y en 8 la salida fue con ganancia.</li>
-            <li>&quot;+0,9% prom.&quot;: el resultado promedio de esas 10 operaciones, ganadoras y perdedoras.</li>
+            <li>&quot;+0,9% prom.&quot;: lo que se ganó en promedio en esas 8 salidas con ganancia. Las perdedoras no entran en este número.</li>
           </ul>
           <p className="tg-muted">
             Mide cierres, no el máximo de la rueda. Con pocos casos el número pesa poco. Es lo que pasó antes, no un
