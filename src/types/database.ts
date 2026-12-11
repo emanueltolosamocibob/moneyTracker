@@ -367,3 +367,24 @@ export interface Database {
     CompositeTypes: Record<string, never>
   }
 }
+
+export interface BillAccount {
+  id: string
+  user_id: string
+  property: string
+  kind: 'servicio' | 'impuesto'
+  name: string
+  url: string | null
+  created_at: string
+}
+
+// Una fila = esa cuenta está pagada en ese mes; sin fila, pendiente.
+export interface BillPayment {
+  id: string
+  user_id: string
+  account_id: string
+  period: string // 'YYYY-MM-01'
+  paid_on: string // 'YYYY-MM-DD'
+  amount: number | null
+  created_at: string
+}
