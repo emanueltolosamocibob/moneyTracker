@@ -2956,7 +2956,7 @@ input[type='number'] {
 }
 
 /* Mobile: la sidebar pasa de columna lateral fija a una barra superior
-   colapsable, para no comerse ancho de pantalla en un viewport angosto. */
+   colapsable, para no comerse ancho de pantalla en un viewport angosto. */
 /* Pagos (Bills.tsx) */
 .bills-toolbar {
   display: flex;
