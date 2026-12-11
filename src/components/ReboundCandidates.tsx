@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { openTickerTabs, tradingViewUrl } from '../lib/tradingView'
+import SymbolAnalysis from './SymbolAnalysis'
 
 interface ReboundHistory {
   trades: number
@@ -79,6 +80,7 @@ export default function ReboundCandidates() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [news, setNews] = useState<Record<string, NewsState>>({})
+  const [analysis, setAnalysis] = useState<Candidate | null>(null)
 
   async function loadNews(c: Candidate) {
     setNews((n) => ({ ...n, [c.ticker]: { loading: true } }))
@@ -166,7 +168,7 @@ export default function ReboundCandidates() {
                 const state = news[c.ticker]
                 return (
                   <Fragment key={c.ticker}>
-                    <tr>
+                    <tr onDoubleClick={() => setAnalysis(c)}>
                       <td className="tx-amount">
                         <span className="tg-badge">{c.source === 'alert' ? 'Alerta' : 'Mercado'}</span>
                         <a
@@ -176,6 +178,7 @@ export default function ReboundCandidates() {
                           className="tg-ticker-link"
                           title={`Abre el papel y su CEDEAR en TradingView${c.alertDate ? ` · alerta del ${formatDate(c.alertDate)}` : ''}`}
                           onClick={(e) => openTickerTabs(e, c.ticker)}
+                          onDoubleClick={(e) => e.stopPropagation()}
                         >
                           {c.ticker}
                         </a>
@@ -194,6 +197,7 @@ export default function ReboundCandidates() {
                           className="gmail-scan-btn"
                           disabled={state?.loading}
                           onClick={() => loadNews(c)}
+                          onDoubleClick={(e) => e.stopPropagation()}
                         >
                           {state?.loading ? 'Buscando...' : 'Noticias'}
                         </button>
@@ -253,6 +257,28 @@ export default function ReboundCandidates() {
             pronóstico.
           </p>
         </div>
+      )}
+
+      {analysis && (
+        <SymbolAnalysis
+          symbol={analysis.ticker}
+          name={analysis.companyName}
+          contextTitle="El candidato"
+          contextRows={[
+            {
+              label: 'Origen',
+              value:
+                analysis.source === 'alert'
+                  ? `Alerta${analysis.alertDate ? ` del ${formatDate(analysis.alertDate)}` : ''}`
+                  : 'Más operados de ByMA',
+            },
+            { label: 'Racha', value: `${analysis.setup.streakDays} ruedas desde el ${formatDate(analysis.streakStartDate)}` },
+            { label: 'Caída de la racha', value: <span className="tg-miss">{formatPct(analysis.setup.dropPct)}</span> },
+            { label: '20 ruedas previas', value: formatPct(analysis.setup.priorPct) },
+            { label: 'Rebote histórico', value: <HistoryCell history={analysis.history} /> },
+          ]}
+          onClose={() => setAnalysis(null)}
+        />
       )}
 
       {data && data.withoutData.length > 0 && (
