@@ -27,7 +27,10 @@ export interface ReboundSetup {
 export interface ReboundHistory {
   trades: number
   wins: number
-  avgPct: number
+  // Promedio solo de las salidas con ganancia (null si no hubo ninguna). Las
+  // perdedoras quedan afuera a pedido del usuario: el número dice cuánto se
+  // gana cuando sale bien, no si la estrategia conviene en total.
+  avgWinPct: number | null
 }
 
 export interface ReboundEvaluation {
@@ -72,14 +75,15 @@ export function evaluateRebound(bars: DailyClose[]): ReboundEvaluation {
     // Si bajó al día siguiente y el segundo día todavía no pasó, la operación
     // sigue abierta: no cuenta.
   }
+  const wins = results.filter((r) => r > 0)
   return {
     setup: setupAt(closes, last),
     history:
       results.length > 0
         ? {
             trades: results.length,
-            wins: results.filter((r) => r > 0).length,
-            avgPct: results.reduce((sum, r) => sum + r, 0) / results.length,
+            wins: wins.length,
+            avgWinPct: wins.length > 0 ? wins.reduce((sum, r) => sum + r, 0) / wins.length : null,
           }
         : null,
   }

@@ -28,15 +28,25 @@ assert.equal(evaluateRebound(bars([...flat, 103, 102.5, 102])).setup, null)
 
 // Historial: entra en 99 (2.ª baja); al día siguiente baja (97), sale al 2.º día (100) → +1%.
 const lateExit = evaluateRebound(bars([...flat, 103, 101, 99, 97, 100]))
-assert.deepEqual(lateExit.history, { trades: 1, wins: 1, avgPct: lateExit.history!.avgPct })
-assert.ok(Math.abs(lateExit.history!.avgPct - 1.01) < 0.01)
+assert.equal(lateExit.history?.trades, 1)
+assert.equal(lateExit.history?.wins, 1)
+assert.ok(Math.abs(lateExit.history!.avgWinPct! - 1.01) < 0.01)
 
 // Si sube al día siguiente sale ahí, aunque el 2.º día sea mejor.
 const earlyExit = evaluateRebound(bars([...flat, 103, 101, 99, 100, 105]))
-assert.ok(Math.abs(earlyExit.history!.avgPct - 1.01) < 0.01)
+assert.ok(Math.abs(earlyExit.history!.avgWinPct! - 1.01) < 0.01)
 
-// Pierde si los dos días siguientes cierran debajo de la entrada.
-assert.equal(evaluateRebound(bars([...flat, 103, 101, 99, 98, 98.5])).history?.wins, 0)
+// Pierde si los dos días siguientes cierran debajo de la entrada: sin ganadoras, sin promedio.
+const loss = evaluateRebound(bars([...flat, 103, 101, 99, 98, 98.5]))
+assert.equal(loss.history?.wins, 0)
+assert.equal(loss.history?.avgWinPct, null)
+
+// El promedio es solo de las ganadoras: una de +1% y una perdedora (−3,9%) → +1%, no −1,5%.
+// (la primera racha rebota al día siguiente; 25 ruedas planas después, la segunda pierde)
+const mixed = evaluateRebound(bars([...flat, 103, 101, 99, 99.99, ...flat.map((c) => c + 2), 104, 102, 100, 98, 98]))
+assert.equal(mixed.history?.trades, 2)
+assert.equal(mixed.history?.wins, 1)
+assert.ok(Math.abs(mixed.history!.avgWinPct! - 1) < 0.01)
 
 // La entrada es el primer día en que se cumple el patrón: acá las 2 primeras
 // bajas suman −1,5% (ruido) y recién la 3.ª entra en rango; las siguientes
