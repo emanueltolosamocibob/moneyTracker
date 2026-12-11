@@ -363,7 +363,7 @@ export default function SymbolAnalysis({
             )}
           </section>
 
-          {/* 4 — Última semana */}
+          {/* 4 — Últimas ruedas */}
           <section className="sa-block">
             <h4>Últimas {data.week.length} ruedas</h4>
             <div className="tx-table-scroll">
@@ -439,80 +439,12 @@ export default function SymbolAnalysis({
             </section>
           )}
 
-          {/* 6 — Todos los números, los captados y los calculados */}
-          <section className="sa-block">
-            <h4>Resumen de números</h4>
-            <dl className="sa-summary">
-              <div>
-                <dt>Cierre anterior</dt>
-                <dd>{data.session.prevClose != null ? formatPrice(data.session.prevClose, data.currency) : '—'}</dd>
-              </div>
-              <div>
-                <dt>Apertura</dt>
-                <dd>{formatPrice(data.session.open, data.currency)}</dd>
-              </div>
-              <div>
-                <dt>Máximo</dt>
-                <dd>{formatPrice(data.session.high, data.currency)}</dd>
-              </div>
-              <div>
-                <dt>Mínimo</dt>
-                <dd>{formatPrice(data.session.low, data.currency)}</dd>
-              </div>
-              <div>
-                <dt>Último</dt>
-                <dd>{formatPrice(data.session.last, data.currency)}</dd>
-              </div>
-              <div>
-                <dt>Variación del día</dt>
-                <dd>{data.session.changePct != null ? formatPct(data.session.changePct) : '—'}</dd>
-              </div>
-              <div>
-                <dt>Gap de apertura</dt>
-                <dd>{data.session.gapPct != null ? formatPct(data.session.gapPct) : '—'}</dd>
-              </div>
-              <div>
-                <dt>Cierre en el rango</dt>
-                <dd>{data.session.clv != null ? `${Math.round(data.session.clv * 100)}%` : '—'}</dd>
-              </div>
-              <div>
-                <dt>Volumen de la rueda</dt>
-                <dd>{formatVolume(data.volume.today)}</dd>
-              </div>
-              <div>
-                <dt>Media de volumen ({data.volume.smaSessions} ruedas)</dt>
-                <dd>{data.volume.sma != null ? formatVolume(data.volume.sma) : '—'}</dd>
-              </div>
-              <div>
-                <dt>Volumen esperado a esta hora</dt>
-                <dd>{data.volume.sameTimeAvg != null ? formatVolume(data.volume.sameTimeAvg) : '—'}</dd>
-              </div>
-              <div>
-                <dt>RVOL a esta hora</dt>
-                <dd>{data.volume.rvolSameTime != null ? formatRatio(data.volume.rvolSameTime) : '—'}</dd>
-              </div>
-              <div>
-                <dt>RVOL rueda completa</dt>
-                <dd>{data.volume.rvolFull != null ? formatRatio(data.volume.rvolFull) : '—'}</dd>
-              </div>
-              <div>
-                <dt>Minutos operados</dt>
-                <dd>{data.session.elapsedMinutes}</dd>
-              </div>
-              <div>
-                <dt>Símbolo consultado</dt>
-                <dd>{data.ticker}</dd>
-              </div>
-              <div>
-                <dt>Moneda</dt>
-                <dd>{data.currency ?? '—'}</dd>
-              </div>
-            </dl>
-            <p className="sa-disclaimer">
-              Precios y volúmenes de Yahoo Finance, diferidos y sin la subasta de cierre — sirven para comparar el papel contra sí
-              mismo, no como dato oficial de mercado.
-            </p>
-          </section>
+          {/* Las cifras de la rueda ya están en los bloques de arriba; antes había
+              un sexto bloque que las repetía todas juntas ("Resumen de números"). */}
+          <p className="sa-disclaimer">
+            Precios y volúmenes de Yahoo Finance, diferidos y sin la subasta de cierre — sirven para comparar el papel contra sí
+            mismo, no como dato oficial de mercado.
+          </p>
         </div>
       )}
 

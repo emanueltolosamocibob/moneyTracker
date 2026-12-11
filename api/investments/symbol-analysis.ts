@@ -15,7 +15,8 @@ import { getIntradaySeries, type IntradayBar } from '../_lib/priceHistory.js'
 // para lo que se usa, no como dato de volumen publicado.
 
 const SMA_SESSIONS = 20
-const WEEK_SESSIONS = 5
+// Ruedas de la tabla "Últimas ruedas" del modal (antes 5, una semana).
+const WEEK_SESSIONS = 10
 // Debajo de esto la apertura no cuenta como gap, es ruido de una rueda normal.
 const GAP_MIN_PCT = 1.5
 // Margen para considerar que el precio "no se movió" desde la apertura.

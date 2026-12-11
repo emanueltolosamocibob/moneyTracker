@@ -1814,8 +1814,6 @@ input[type='number'] {
   color: var(--warning);
 }
 
-
-
 .budget-empty {
   display: flex;
   flex-direction: column;
@@ -2949,33 +2947,6 @@ input[type='number'] {
 /* Bloque final: todos los números, los captados y los calculados. Dos
    columnas de pares dato/valor, con el valor en mono para que la columna
    derecha lea como una tabla de datos. */
-.sa-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 0 1.25rem;
-  margin: 0;
-}
-
-.sa-summary div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.sa-summary dt {
-  color: rgba(255, 255, 255, 0.55);
-  font-size: 0.78rem;
-}
-
-.sa-summary dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  white-space: nowrap;
-}
 
 .modal-panel .sa-disclaimer {
   margin: 0.9rem 0 0;
