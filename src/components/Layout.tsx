@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabaseClient'
 import {
   IconBank,
   IconChevronDown,
+  IconEye,
   IconHome,
   IconLogout,
   IconPiggyBank,
@@ -18,7 +19,7 @@ import {
 const COLLAPSE_KEY = 'sidebarCollapsed'
 
 export default function Layout() {
-  const { user, role } = useAuth()
+  const { user, role, isPreviewingAlphaGroup, setPreviewAlphaGroup } = useAuth()
   const location = useLocation()
   const isAlphaGroup = role === 'alpha_group'
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1')
@@ -103,6 +104,11 @@ export default function Layout() {
         </nav>
         <div className="sidebar-user">
           <span className="nav-label">{user?.email}</span>
+          {isPreviewingAlphaGroup && (
+            <button type="button" onClick={() => setPreviewAlphaGroup(false)}>
+              <IconEye size={16} /> <span className="nav-label">Volver a Admin</span>
+            </button>
+          )}
           <button onClick={() => supabase.auth.signOut()}>
             <IconLogout /> <span className="nav-label">Salir</span>
           </button>
