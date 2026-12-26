@@ -3,14 +3,27 @@ import type { Session, User } from '@supabase/supabase-js'
 import type { UserRole } from '../types/database'
 import { supabase } from './supabaseClient'
 
+const PREVIEW_ROLE_KEY = 'previewAlphaGroup'
+
 interface AuthState {
   session: Session | null
   user: User | null
   role: UserRole | null
+  actualRole: UserRole | null
+  isPreviewingAlphaGroup: boolean
+  setPreviewAlphaGroup: (enabled: boolean) => void
   loading: boolean
 }
 
-const AuthContext = createContext<AuthState>({ session: null, user: null, role: null, loading: true })
+const AuthContext = createContext<AuthState>({
+  session: null,
+  user: null,
+  role: null,
+  actualRole: null,
+  isPreviewingAlphaGroup: false,
+  setPreviewAlphaGroup: () => {},
+  loading: true,
+})
 
 // Solo para probar el UI en local sin pasar por Google: entrar con
 // http://localhost:5173/?mock=1 (o ?mock=1&role=alpha_group). Se elimina por
@@ -39,13 +52,22 @@ function getMockRole(): UserRole {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
-  const [role, setRole] = useState<UserRole | null>(null)
+  const [actualRole, setActualRole] = useState<UserRole | null>(null)
+  const [previewAlphaGroup, setPreviewAlphaGroupState] = useState(
+    () => sessionStorage.getItem(PREVIEW_ROLE_KEY) === '1',
+  )
   const [loading, setLoading] = useState(true)
   const mock = useMockAuth()
 
+  function setPreviewAlphaGroup(enabled: boolean) {
+    setPreviewAlphaGroupState(enabled)
+    if (enabled) sessionStorage.setItem(PREVIEW_ROLE_KEY, '1')
+    else sessionStorage.removeItem(PREVIEW_ROLE_KEY)
+  }
+
   useEffect(() => {
     if (mock) {
-      setRole(getMockRole())
+      setActualRole(getMockRole())
       setLoading(false)
       return
     }
@@ -56,14 +78,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) return
       if (!nextSession) {
         setSession(null)
-        setRole(null)
+        setActualRole(null)
+        setPreviewAlphaGroup(false)
         setLoading(false)
         return
       }
       const { data } = await supabase.from('profiles').select('role').eq('id', nextSession.user.id).maybeSingle()
       if (!active) return
       setSession(nextSession)
-      setRole(parseRole(data?.role))
+      setActualRole(parseRole(data?.role))
       setLoading(false)
     }
 
@@ -82,8 +105,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [mock])
 
   const user = mock ? MOCK_USER : (session?.user ?? null)
+  const isPreviewingAlphaGroup = actualRole === 'admin' && previewAlphaGroup
+  const role: UserRole | null = isPreviewingAlphaGroup ? 'alpha_group' : actualRole
 
-  return <AuthContext.Provider value={{ session, user, role, loading }}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider
+      value={{
+        session,
+        user,
+        role,
+        actualRole,
+        isPreviewingAlphaGroup,
+        setPreviewAlphaGroup,
+        loading,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 export function useAuth() {

@@ -1,15 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../lib/AuthContext'
 import type { Bank, Category, IncomeSource } from '../types/database'
-import { IconPencil, IconPlus, IconTrash } from '../components/icons'
+import { IconEye, IconPencil, IconPlus, IconTrash } from '../components/icons'
 import Modal from '../components/Modal'
 import { getCategoryIcon, ICON_OPTIONS } from '../lib/categoryIcons'
 
 type PendingDelete = { kind: 'category' | 'income_source' | 'bank'; id: string; name: string }
 
 export default function Settings() {
-  const { user, role } = useAuth()
+  const { user, role, actualRole, isPreviewingAlphaGroup, setPreviewAlphaGroup } = useAuth()
+  const navigate = useNavigate()
   const isAlphaGroup = role === 'alpha_group'
   const [categories, setCategories] = useState<Category[]>([])
   const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([])
@@ -231,6 +233,11 @@ export default function Settings() {
               <span className="tg-badge">AlphaGroup</span>
             </div>
             <p className="empty-state">{user?.email}</p>
+            {isPreviewingAlphaGroup && (
+              <button type="button" className="gmail-scan-btn" onClick={() => setPreviewAlphaGroup(false)}>
+                <IconEye size={14} /> Volver a vista Admin
+              </button>
+            )}
           </section>
 
           <section className="settings-panel">
@@ -407,6 +414,29 @@ export default function Settings() {
             </section>
           </div>
         </div>
+      )}
+
+      {actualRole === 'admin' && (
+        <section className="settings-panel settings-danger-zone">
+          <div className="settings-panel-header">
+            <h3>Vista previa</h3>
+            <span className="tg-badge">AlphaGroup</span>
+          </div>
+          <p className="empty-state">
+            Recorre la app exactamente como la ve un cliente de AlphaGroup (menú reducido, alertas en solo lectura y
+            sin Noticias).
+          </p>
+          <button
+            type="button"
+            className="gmail-scan-btn"
+            onClick={() => {
+              setPreviewAlphaGroup(true)
+              navigate('/investments')
+            }}
+          >
+            <IconEye size={14} /> Ver como AlphaGroup
+          </button>
+        </section>
       )}
 
       <section className="settings-panel settings-danger-zone">

@@ -2533,7 +2533,8 @@ input[type='number'] {
    el botón se estira a los 420px del panel en vez de quedar del tamaño de
    su contenido, como "Agregar" arriba (que no estira porque vive dentro de
    .settings-panel-header, una fila). */
-.settings-danger-zone button {
+.settings-danger-zone button,
+.settings-panel > button {
   align-self: flex-start;
 }
 
