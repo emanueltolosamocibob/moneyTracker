@@ -11,16 +11,6 @@ import TelegramAlerts from '../components/TelegramAlerts'
 import SpyBenchmark from '../components/SpyBenchmark'
 import ReboundCandidates from '../components/ReboundCandidates'
 
-// El bloque de alertas de Telegram / benchmark de SPY está atado a una sola
-// cuenta de Telegram (TELEGRAM_SESSION, ver CLAUDE.md) y no es multi-tenant
-// como el resto de la app — si otro usuario lo usara, dispararía un sync
-// real contra el mismo canal bajo su propio user_id en vez de ver nada ajeno
-// (los datos siguen aislados por RLS), pero no tiene sentido que lo vea. Se
-// oculta por email en vez de un rol en la base porque es la única cuenta que
-// existe hoy — si esto crece a más de un usuario real, esto debería moverse
-// a una tabla de flags en vez de un string hardcodeado.
-const TELEGRAM_FEATURE_EMAIL = 'tolosaema11@gmail.com'
-
 const MARKET_CURRENCY: Record<InvestmentMarket, string> = {
   ar: 'ARS',
   world: 'USD',
@@ -71,7 +61,9 @@ interface MovementRow {
 }
 
 export default function Investments() {
-  const { user } = useAuth()
+  const { user, role } = useAuth()
+  const showAlphaFeatures = role === 'admin' || role === 'alpha_group'
+  const isAdmin = role === 'admin'
   const [lots, setLots] = useState<InvestmentLot[]>([])
   const [sales, setSales] = useState<InvestmentSale[]>([])
   const [loading, setLoading] = useState(true)
@@ -670,11 +662,11 @@ export default function Investments() {
         </div>
       )}
 
-      {user?.email === TELEGRAM_FEATURE_EMAIL && (
+      {showAlphaFeatures && (
         <>
-          <TelegramAlerts />
+          <TelegramAlerts readOnly={!isAdmin} />
 
-          <ReboundCandidates />
+          <ReboundCandidates showHelp={isAdmin} showNews={isAdmin} />
 
           <SpyBenchmark />
         </>

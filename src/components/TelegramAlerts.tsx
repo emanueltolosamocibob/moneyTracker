@@ -10,7 +10,9 @@ import SymbolAnalysis from './SymbolAnalysis'
 
 const PERIODS = [
   { days: 30, label: '30 días' },
+  { days: 60, label: '60 días' },
   { days: 90, label: '90 días' },
+  { days: 120, label: '120 días' },
   { days: 365, label: '1 año' },
 ]
 
@@ -87,9 +89,12 @@ function daysBetween(buyDate: string, sellDate: string) {
   return Math.round((end.getTime() - start.getTime()) / 86_400_000)
 }
 
-export default function TelegramAlerts() {
+export default function TelegramAlerts({ readOnly = false }: { readOnly?: boolean }) {
   const { user } = useAuth()
-  const [syncState, setSyncState] = useState<TelegramSyncState | null>(null)
+  const [syncState, setSyncState] = useState<Pick<
+    TelegramSyncState,
+    'chat_id' | 'chat_title' | 'last_synced_at' | 'backfill_done'
+  > | null>(null)
   const [buyAlerts, setBuyAlerts] = useState<BuyAlert[] | null>(null)
   const [periodMode, setPeriodMode] = useState<PeriodMode>('preset')
   const [days, setDays] = useState(30)
@@ -141,7 +146,7 @@ export default function TelegramAlerts() {
   }
 
   async function load() {
-    if (!user) return
+    if (!user || readOnly) return
     const { data: state } = await supabase.from('telegram_sync_state').select('*').maybeSingle()
     setSyncState((state as TelegramSyncState) ?? null)
   }
@@ -162,6 +167,12 @@ export default function TelegramAlerts() {
       const json = await res.json()
       if (!res.ok) throw new Error(json.error ?? 'No se pudieron cargar las alertas')
       setBuyAlerts(json.alerts as BuyAlert[])
+      if ('syncState' in json) {
+        setSyncState(
+          (json.syncState as Pick<TelegramSyncState, 'chat_id' | 'chat_title' | 'last_synced_at' | 'backfill_done'> | null) ??
+            null,
+        )
+      }
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -358,12 +369,16 @@ export default function TelegramAlerts() {
       <div className="tx-header">
         <h3>Alertas de Telegram</h3>
         <div className="tg-actions">
-          <button type="button" className="gmail-scan-btn" onClick={handleSync} disabled={syncing}>
-            <IconRefresh /> {syncing ? 'Sincronizando...' : 'Sincronizar'}
-          </button>
-          <button type="button" className="gmail-scan-btn" onClick={openAddAlert}>
-            <IconPlus size={14} /> Agregar alerta
-          </button>
+          {!readOnly && (
+            <>
+              <button type="button" className="gmail-scan-btn" onClick={handleSync} disabled={syncing}>
+                <IconRefresh /> {syncing ? 'Sincronizando...' : 'Sincronizar'}
+              </button>
+              <button type="button" className="gmail-scan-btn" onClick={openAddAlert}>
+                <IconPlus size={14} /> Agregar alerta
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="gmail-scan-btn"
@@ -425,7 +440,7 @@ export default function TelegramAlerts() {
           {/* Mientras el backfill no termine, la tabla solo ve el tramo ya
               traído — vale la pena decirlo antes de que parezca que faltan
               alertas. */}
-          {!syncState.backfill_done && ' · historial incompleto, seguí sincronizando'}
+          {!readOnly && !syncState.backfill_done && ' · historial incompleto, seguí sincronizando'}
         </p>
       )}
 
@@ -435,7 +450,7 @@ export default function TelegramAlerts() {
         <p>Cargando alertas...</p>
       ) : !buyAlerts || buyAlerts.length === 0 ? (
         <p className="empty-state">
-          {syncState ? 'No hay alertas de compra en este período.' : 'Sincronizá el grupo de alertas para empezar.'}
+          {readOnly || syncState ? 'No hay alertas de compra en este período.' : 'Sincronizá el grupo de alertas para empezar.'}
         </p>
       ) : !filteredAlerts || filteredAlerts.length === 0 ? (
         <p className="empty-state">No hay alertas {statusFilter === 'open' ? 'abiertas' : 'cerradas'} en este período.</p>
@@ -561,16 +576,20 @@ export default function TelegramAlerts() {
               value: analysisAlert.sellDate ? daysBetween(analysisAlert.date, analysisAlert.sellDate) : '—',
             },
           ]}
-          editLabel="Editar alerta"
-          onEdit={() => {
-            openEditAlert(analysisAlert)
-            setAnalysisAlert(null)
-          }}
+          editLabel={readOnly ? undefined : 'Editar alerta'}
+          onEdit={
+            readOnly
+              ? undefined
+              : () => {
+                  openEditAlert(analysisAlert)
+                  setAnalysisAlert(null)
+                }
+          }
           onClose={() => setAnalysisAlert(null)}
         />
       )}
 
-      {editingAlert && (
+      {!readOnly && editingAlert && (
         <Modal>
           <h3>Editar alerta — {editingAlert.ticker}</h3>
           <form className="budget-form" onSubmit={handleEditAlertSubmit} noValidate>
@@ -649,7 +668,7 @@ export default function TelegramAlerts() {
         </Modal>
       )}
 
-      {pendingDeleteAlert && (
+      {!readOnly && pendingDeleteAlert && (
         <Modal>
           <h3>Eliminar alerta</h3>
           <p>
@@ -668,7 +687,7 @@ export default function TelegramAlerts() {
         </Modal>
       )}
 
-      {addOpen && (
+      {!readOnly && addOpen && (
         <Modal>
           <h3>Agregar alerta</h3>
           <form className="budget-form" onSubmit={handleAddAlertSubmit} noValidate>

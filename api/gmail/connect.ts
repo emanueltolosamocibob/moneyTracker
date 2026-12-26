@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { getUserIdFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
+import { getUserAuthFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
 
 // Llamado desde AuthCallback justo después del OAuth de Google, con el
 // refresh_token de Gmail que Supabase capturó en la sesión inicial.
@@ -9,9 +9,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  const userId = await getUserIdFromRequest(req.headers.authorization)
-  if (!userId) {
+  const auth = await getUserAuthFromRequest(req.headers.authorization)
+  if (!auth) {
     res.status(401).json({ error: 'Unauthorized' })
+    return
+  }
+
+  // Los usuarios alpha_group no usan Transacciones ni escaneo de Gmail:
+  // evitamos guardar su refresh_token para que el cron diario no les escanee
+  // la casilla ni consuma cuota de Gemini.
+  if (auth.role === 'alpha_group') {
+    res.status(200).json({ ok: true, skipped: true })
     return
   }
 
@@ -23,7 +31,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const admin = supabaseAdmin()
   const { error } = await admin.from('gmail_connections').upsert({
-    user_id: userId,
+    user_id: auth.userId,
     email,
     refresh_token,
     connected_at: new Date().toISOString(),
