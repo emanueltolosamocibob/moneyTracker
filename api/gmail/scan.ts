@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { getUserIdFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
+import { getUserAuthFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
 import { scanGmailForUser } from '../_lib/scanGmailForUser.js'
 
 // Botón "Traer de Gmail" en Transacciones: dispara el mismo escaneo
@@ -11,11 +11,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  const userId = await getUserIdFromRequest(req.headers.authorization)
-  if (!userId) {
+  const auth = await getUserAuthFromRequest(req.headers.authorization)
+  if (!auth) {
     res.status(401).json({ error: 'Unauthorized' })
     return
   }
+  if (auth.role === 'alpha_group') {
+    res.status(403).json({ error: 'Forbidden' })
+    return
+  }
+  const userId = auth.userId
 
   const admin = supabaseAdmin()
   const { data: conn, error } = await admin

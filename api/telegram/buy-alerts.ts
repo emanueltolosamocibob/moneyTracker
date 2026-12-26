@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { getUserIdFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
+import { getTelegramFeedOwnerId, getUserAuthFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
 import { extractDisplayFields } from '../_lib/parseSignal.js'
 import { createPriceLookup, getDayChangePct, resolveSeries, type DayChange } from '../_lib/priceHistory.js'
 import { evaluateRebound } from '../_lib/rebound.js'
@@ -17,9 +17,14 @@ const MAX_DAYS = 365
 // el plan Hobby de Vercel tope a 12 funciones (ver CLAUDE.md) y no vale la
 // pena gastar una función más por un método HTTP.
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const userId = await getUserIdFromRequest(req.headers.authorization)
-  if (!userId) {
+  const auth = await getUserAuthFromRequest(req.headers.authorization)
+  if (!auth) {
     res.status(401).json({ error: 'Unauthorized' })
+    return
+  }
+
+  if (auth.role !== 'admin' && auth.role !== 'alpha_group') {
+    res.status(403).json({ error: 'Forbidden' })
     return
   }
 
@@ -30,28 +35,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'PATCH') {
-    await handlePatch(req, res, userId, chatId)
+    if (auth.role !== 'admin') {
+      res.status(403).json({ error: 'Forbidden' })
+      return
+    }
+    await handlePatch(req, res, auth.userId, chatId)
     return
   }
   if (req.method === 'POST') {
-    await handlePost(req, res, userId, chatId)
+    if (auth.role !== 'admin') {
+      res.status(403).json({ error: 'Forbidden' })
+      return
+    }
+    await handlePost(req, res, auth.userId, chatId)
     return
   }
   if (req.method === 'DELETE') {
-    await handleDelete(req, res, userId, chatId)
+    if (auth.role !== 'admin') {
+      res.status(403).json({ error: 'Forbidden' })
+      return
+    }
+    await handleDelete(req, res, auth.userId, chatId)
     return
   }
 
-  if (req.query.view === 'rebounds') {
-    await handleRebounds(res, userId, chatId)
-    return
-  }
   if (req.query.view === 'rebound-news') {
+    if (auth.role !== 'admin') {
+      res.status(403).json({ error: 'Forbidden' })
+      return
+    }
     await handleReboundNews(req, res)
     return
   }
 
-  await handleGet(req, res, userId, chatId)
+  const feedUserId = auth.role === 'admin' ? auth.userId : await getTelegramFeedOwnerId(supabaseAdmin(), chatId)
+
+  if (req.query.view === 'rebounds') {
+    await handleRebounds(res, feedUserId, chatId)
+    return
+  }
+
+  await handleGet(req, res, feedUserId, chatId)
 }
 
 const REBOUND_ALERT_DAYS = 180
@@ -108,17 +132,19 @@ async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Prom
 // las alertas de compra de los últimos 180 días (abiertas o cerradas) más los
 // más operados de ByMA, que hoy cumplen el patrón de api/_lib/rebound.ts.
 // Vista del GET en vez de un archivo nuevo por el tope de 12 funciones.
-async function handleRebounds(res: VercelResponse, userId: string, chatId: string) {
+async function handleRebounds(res: VercelResponse, feedUserId: string | null, chatId: string) {
   const [signalsResult, cedears, stocks] = await Promise.all([
-    supabaseAdmin()
-      .from('trade_signals')
-      .select('ticker, posted_at, raw_text')
-      .eq('user_id', userId)
-      .eq('chat_id', chatId)
-      .eq('kind', 'buy')
-      .not('ticker', 'is', null)
-      .gte('posted_at', new Date(Date.now() - REBOUND_ALERT_DAYS * 86_400_000).toISOString())
-      .order('posted_at', { ascending: false }),
+    feedUserId
+      ? supabaseAdmin()
+          .from('trade_signals')
+          .select('ticker, posted_at, raw_text')
+          .eq('user_id', feedUserId)
+          .eq('chat_id', chatId)
+          .eq('kind', 'buy')
+          .not('ticker', 'is', null)
+          .gte('posted_at', new Date(Date.now() - REBOUND_ALERT_DAYS * 86_400_000).toISOString())
+          .order('posted_at', { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
     mostTraded('arg_cedears', REBOUND_TOP_CEDEARS),
     mostTraded('arg_stocks', REBOUND_TOP_STOCKS),
   ])
@@ -334,7 +360,7 @@ function parseDateParam(value: unknown): string | null {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null
 }
 
-async function handleGet(req: VercelRequest, res: VercelResponse, userId: string, chatId: string) {
+async function handleGet(req: VercelRequest, res: VercelResponse, feedUserId: string | null, chatId: string) {
   // Rango personalizado (from/to, YYYY-MM-DD) tiene prioridad sobre days: lo
   // manda el selector "Personalizado" del frontend cuando el usuario elige
   // fechas puntuales en vez de uno de los períodos fijos.
@@ -354,35 +380,51 @@ async function handleGet(req: VercelRequest, res: VercelResponse, userId: string
     fromMs = Date.now() - days * 24 * 60 * 60 * 1000
   }
 
+  if (!feedUserId) {
+    res.status(200).json({ alerts: [], days, from: fromParam, to: toParam, syncState: null })
+    return
+  }
+
   const admin = supabaseAdmin()
   let signalsQuery = admin
     .from('trade_signals')
     .select('id, posted_at, ticker, possible_gain_pct, possible_loss_pct, raw_text, manual_sell_date, reported_result_pct, is_manual')
-    .eq('user_id', userId)
+    .eq('user_id', feedUserId)
     .eq('chat_id', chatId)
     .eq('kind', 'buy')
     .gte('posted_at', new Date(fromMs).toISOString())
   if (toMs != null) signalsQuery = signalsQuery.lte('posted_at', new Date(toMs).toISOString())
 
-  const { data: signals, error } = await signalsQuery.order('posted_at', { ascending: false })
+  const [
+    { data: signals, error },
+    { data: allSignals, error: allError },
+    { data: syncStateRow },
+  ] = await Promise.all([
+    signalsQuery.order('posted_at', { ascending: false }),
+    // Para "abierta"/"cerrada" hace falta ver también las alertas de venta, y
+    // no solo dentro de la ventana pedida: una compra de hace 89 días con venta
+    // hace 2 tiene que verse cerrada aunque se esté mirando "30 días". Por eso
+    // esta segunda consulta no filtra por fecha, solo trae lo mínimo (ticker,
+    // kind, posted_at) de todo el historial del canal.
+    admin
+      .from('trade_signals')
+      .select('ticker, kind, posted_at')
+      .eq('user_id', feedUserId)
+      .eq('chat_id', chatId)
+      .not('ticker', 'is', null)
+      .order('posted_at', { ascending: true }),
+    admin
+      .from('telegram_sync_state')
+      .select('chat_id, chat_title, last_synced_at, backfill_done')
+      .eq('user_id', feedUserId)
+      .eq('chat_id', chatId)
+      .maybeSingle(),
+  ])
 
   if (error) {
     res.status(500).json({ error: error.message })
     return
   }
-
-  // Para "abierta"/"cerrada" hace falta ver también las alertas de venta, y
-  // no solo dentro de la ventana pedida: una compra de hace 89 días con venta
-  // hace 2 tiene que verse cerrada aunque se esté mirando "30 días". Por eso
-  // esta segunda consulta no filtra por fecha, solo trae lo mínimo (ticker,
-  // kind, posted_at) de todo el historial del canal.
-  const { data: allSignals, error: allError } = await admin
-    .from('trade_signals')
-    .select('ticker, kind, posted_at')
-    .eq('user_id', userId)
-    .eq('chat_id', chatId)
-    .not('ticker', 'is', null)
-    .order('posted_at', { ascending: true })
 
   if (allError) {
     res.status(500).json({ error: allError.message })
@@ -476,5 +518,11 @@ async function handleGet(req: VercelRequest, res: VercelResponse, userId: string
       }),
   )
 
-  res.status(200).json({ alerts, days, from: fromParam, to: toParam })
+  res.status(200).json({
+    alerts,
+    days,
+    from: fromParam,
+    to: toParam,
+    syncState: syncStateRow ?? null,
+  })
 }

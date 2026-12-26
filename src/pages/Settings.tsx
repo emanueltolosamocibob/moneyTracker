@@ -9,7 +9,8 @@ import { getCategoryIcon, ICON_OPTIONS } from '../lib/categoryIcons'
 type PendingDelete = { kind: 'category' | 'income_source' | 'bank'; id: string; name: string }
 
 export default function Settings() {
-  const { user } = useAuth()
+  const { user, role } = useAuth()
+  const isAlphaGroup = role === 'alpha_group'
   const [categories, setCategories] = useState<Category[]>([])
   const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([])
   const [banks, setBanks] = useState<Bank[]>([])
@@ -62,8 +63,13 @@ export default function Settings() {
   }
 
   useEffect(() => {
+    if (isAlphaGroup) {
+      setLoading(false)
+      return
+    }
     load()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAlphaGroup])
 
   function openNewCategory() {
     setCategoryName('')
@@ -211,6 +217,34 @@ export default function Settings() {
       return
     }
     closeClearTransactions()
+  }
+
+  if (isAlphaGroup) {
+    return (
+      <div>
+        <h2>Configuración</h2>
+
+        <div className="settings-grid">
+          <section className="settings-panel">
+            <div className="settings-panel-header">
+              <h3>Cuenta</h3>
+              <span className="tg-badge">AlphaGroup</span>
+            </div>
+            <p className="empty-state">{user?.email}</p>
+          </section>
+
+          <section className="settings-panel">
+            <div className="settings-panel-header">
+              <h3>Suscripción</h3>
+              <span className="tg-badge">Mercado Pago</span>
+            </div>
+            <p className="empty-state">
+              Próximamente vas a poder gestionar tu suscripción y medios de pago con Mercado Pago desde acá.
+            </p>
+          </section>
+        </div>
+      </div>
+    )
   }
 
   return (

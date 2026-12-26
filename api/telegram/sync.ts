@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { getUserIdFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
+import { getUserAuthFromRequest, supabaseAdmin } from '../_lib/supabaseAdmin.js'
 import { syncTelegramForUser, type TelegramSyncState } from '../_lib/telegramSync.js'
 import { ingestUnprocessedSignals } from '../_lib/signalIngest.js'
 
@@ -20,11 +20,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  const userId = await getUserIdFromRequest(req.headers.authorization)
-  if (!userId) {
+  const auth = await getUserAuthFromRequest(req.headers.authorization)
+  if (!auth) {
     res.status(401).json({ error: 'Unauthorized' })
     return
   }
+  if (auth.role !== 'admin') {
+    res.status(403).json({ error: 'Forbidden' })
+    return
+  }
+  const userId = auth.userId
 
   const chatId = process.env.TELEGRAM_CHAT_ID
   if (!chatId) {

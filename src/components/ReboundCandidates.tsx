@@ -75,7 +75,13 @@ function HistoryCell({ history }: { history: ReboundHistory | null }) {
 // que vienen de 2+ ruedas bajistas sin estar en picada, y cómo le fue a ese
 // patrón en el último año del papel. La lógica vive en api/_lib/rebound.ts;
 // "Noticias" pide a Gemini (api/_lib/reboundNews.ts) si hay una causa detrás.
-export default function ReboundCandidates() {
+export default function ReboundCandidates({
+  showHelp = true,
+  showNews = true,
+}: {
+  showHelp?: boolean
+  showNews?: boolean
+}) {
   const [data, setData] = useState<ReboundResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -132,12 +138,14 @@ export default function ReboundCandidates() {
       <div className="tx-header">
         <h3>Candidatos de rebote</h3>
       </div>
-      <p className="tg-meta">
-        Símbolos de las alertas de los últimos 180 días y los más operados de ByMA (40 CEDEARs y 15 acciones) con 2 o
-        más ruedas bajistas seguidas, una caída de entre 3% y 12% en la racha, y sin bajar más de 5% en las 20 ruedas
-        anteriores. &quot;Noticias&quot; busca con Gemini si hay una causa concreta detrás de la baja. Describe lo que hizo el
-        papel, no es una recomendación.
-      </p>
+      {showHelp && (
+        <p className="tg-meta">
+          Símbolos de las alertas de los últimos 180 días y los más operados de ByMA (40 CEDEARs y 15 acciones) con 2 o
+          más ruedas bajistas seguidas, una caída de entre 3% y 12% en la racha, y sin bajar más de 5% en las 20 ruedas
+          anteriores. &quot;Noticias&quot; busca con Gemini si hay una causa concreta detrás de la baja. Describe lo que hizo el
+          papel, no es una recomendación.
+        </p>
+      )}
 
       {loading ? (
         <p>Analizando símbolos...</p>
@@ -160,7 +168,7 @@ export default function ReboundCandidates() {
                 <th className="tx-amount-header">20 ruedas previas</th>
                 <th className="tx-amount-header">Rebote histórico</th>
                 <th>Último cierre</th>
-                <th />
+                {showNews && <th />}
               </tr>
             </thead>
             <tbody>
@@ -191,19 +199,21 @@ export default function ReboundCandidates() {
                         <HistoryCell history={c.history} />
                       </td>
                       <td>{formatDate(c.lastDate)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="gmail-scan-btn"
-                          disabled={state?.loading}
-                          onClick={() => loadNews(c)}
-                          onDoubleClick={(e) => e.stopPropagation()}
-                        >
-                          {state?.loading ? 'Buscando...' : 'Noticias'}
-                        </button>
-                      </td>
+                      {showNews && (
+                        <td>
+                          <button
+                            type="button"
+                            className="gmail-scan-btn"
+                            disabled={state?.loading}
+                            onClick={() => loadNews(c)}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                          >
+                            {state?.loading ? 'Buscando...' : 'Noticias'}
+                          </button>
+                        </td>
+                      )}
                     </tr>
-                    {state && !state.loading && (
+                    {showNews && state && !state.loading && (
                       <tr>
                         <td colSpan={8} className="rebound-news">
                           {'error' in state ? (
@@ -240,7 +250,7 @@ export default function ReboundCandidates() {
         </div>
       )}
 
-      {data && data.candidates.length > 0 && (
+      {showHelp && data && data.candidates.length > 0 && (
         <div className="rebound-help">
           <strong>Cómo leer &quot;Rebote histórico&quot;</strong>
           <p>
@@ -281,7 +291,7 @@ export default function ReboundCandidates() {
         />
       )}
 
-      {data && data.withoutData.length > 0 && (
+      {showHelp && data && data.withoutData.length > 0 && (
         <p className="tg-meta">Sin serie de precios: {data.withoutData.join(', ')}.</p>
       )}
     </section>

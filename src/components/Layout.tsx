@@ -18,8 +18,9 @@ import {
 const COLLAPSE_KEY = 'sidebarCollapsed'
 
 export default function Layout() {
-  const { user } = useAuth()
+  const { user, role } = useAuth()
   const location = useLocation()
+  const isAlphaGroup = role === 'alpha_group'
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1')
   // Menú desplegable en mobile: siempre arranca cerrado, no se persiste
   // (a diferencia de `collapsed`, que es la preferencia de sidebar angosta
@@ -69,15 +70,19 @@ export default function Layout() {
           </span>
         </div>
         <nav className="sidebar-nav">
-          <NavLink to="/" end className="nav-btn">
-            <IconHome /> <span className="nav-label">Inicio</span>
-          </NavLink>
-          <NavLink to="/transactions" className="nav-btn">
-            <IconReceipt /> <span className="nav-label">Transacciones</span>
-          </NavLink>
-          <NavLink to="/budgets" className="nav-btn">
-            <IconWallet /> <span className="nav-label">Presupuestos</span>
-          </NavLink>
+          {!isAlphaGroup && (
+            <>
+              <NavLink to="/" end className="nav-btn">
+                <IconHome /> <span className="nav-label">Inicio</span>
+              </NavLink>
+              <NavLink to="/transactions" className="nav-btn">
+                <IconReceipt /> <span className="nav-label">Transacciones</span>
+              </NavLink>
+              <NavLink to="/budgets" className="nav-btn">
+                <IconWallet /> <span className="nav-label">Presupuestos</span>
+              </NavLink>
+            </>
+          )}
           <NavLink to="/investments" className="nav-btn">
             <IconTrendingUp /> <span className="nav-label">Inversiones</span>
           </NavLink>
@@ -87,9 +92,11 @@ export default function Layout() {
           <NavLink to="/goals" className="nav-btn">
             <IconPiggyBank /> <span className="nav-label">Objetivos</span>
           </NavLink>
-          <NavLink to="/bills" className="nav-btn">
-            <IconZap /> <span className="nav-label">Pagos</span>
-          </NavLink>
+          {!isAlphaGroup && (
+            <NavLink to="/bills" className="nav-btn">
+              <IconZap /> <span className="nav-label">Pagos</span>
+            </NavLink>
+          )}
           <NavLink to="/settings" className="nav-btn">
             <IconSettings /> <span className="nav-label">Configuración</span>
           </NavLink>

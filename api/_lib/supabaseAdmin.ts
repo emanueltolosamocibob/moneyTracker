@@ -1,5 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
 
+export type UserRole = 'admin' | 'standard' | 'alpha_group'
+
+export interface AuthenticatedUser {
+  userId: string
+  role: UserRole
+}
+
 // Service role: bypassa RLS. Solo se usa server-side (funciones de Vercel),
 // nunca se expone al cliente. Sin generic `Database` por el mismo motivo que
 // en src/lib/supabaseClient.ts (ver ese archivo).
@@ -14,4 +21,41 @@ export async function getUserIdFromRequest(authHeader: string | undefined) {
   const { data, error } = await client.auth.getUser(token)
   if (error || !data.user) return null
   return data.user.id
+}
+
+function parseRole(value: unknown): UserRole {
+  if (value === 'admin' || value === 'standard' || value === 'alpha_group') return value
+  return 'alpha_group'
+}
+
+export async function getUserAuthFromRequest(authHeader: string | undefined): Promise<AuthenticatedUser | null> {
+  const userId = await getUserIdFromRequest(authHeader)
+  if (!userId) return null
+
+  const { data } = await supabaseAdmin().from('profiles').select('role').eq('id', userId).maybeSingle()
+  return { userId, role: parseRole(data?.role) }
+}
+
+// Las alertas de Telegram se sincronizan bajo la cuenta `admin` dueña de
+// TELEGRAM_SESSION. Los usuarios `alpha_group` consumen ese mismo feed en
+// modo solo lectura sin duplicar filas ni disparar syncs contra Telegram.
+export async function getTelegramFeedOwnerId(
+  admin: ReturnType<typeof supabaseAdmin>,
+  chatId: string,
+): Promise<string | null> {
+  const { data: admins } = await admin.from('profiles').select('id').eq('role', 'admin').order('created_at', { ascending: true })
+  const adminIds = (admins ?? []).map((row) => row.id as string)
+  if (adminIds.length === 0) return null
+  if (adminIds.length === 1) return adminIds[0]
+
+  const { data: state } = await admin
+    .from('telegram_sync_state')
+    .select('user_id')
+    .eq('chat_id', chatId)
+    .in('user_id', adminIds)
+    .order('last_synced_at', { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle()
+
+  return (state?.user_id as string | undefined) ?? adminIds[0]
 }

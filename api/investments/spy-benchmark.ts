@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { getUserIdFromRequest } from '../_lib/supabaseAdmin.js'
+import { getUserAuthFromRequest } from '../_lib/supabaseAdmin.js'
 import { getDailyBars } from '../_lib/priceHistory.js'
 
 const SYMBOL = 'SPY'
@@ -9,9 +9,13 @@ const SYMBOL = 'SPY'
 // día de colchón hacia atrás (ver priceHistory.ts), así que se filtra por
 // fecha en vez de confiar en el primer elemento devuelto.
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const userId = await getUserIdFromRequest(req.headers.authorization)
-  if (!userId) {
+  const auth = await getUserAuthFromRequest(req.headers.authorization)
+  if (!auth) {
     res.status(401).json({ error: 'Unauthorized' })
+    return
+  }
+  if (auth.role !== 'admin' && auth.role !== 'alpha_group') {
+    res.status(403).json({ error: 'Forbidden' })
     return
   }
 

@@ -2,10 +2,13 @@ export type TransactionSource = 'gmail' | 'manual'
 export type TransactionType = 'expense' | 'income'
 export type PaymentMethod = 'credit_card' | 'debit_card' | 'transfer' | 'cash' | 'other'
 
+export type UserRole = 'admin' | 'standard' | 'alpha_group'
+
 export interface Profile {
   id: string
   email: string
   full_name: string | null
+  role: UserRole
   created_at: string
 }
 
