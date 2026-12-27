@@ -3,13 +3,26 @@ export type TransactionType = 'expense' | 'income'
 export type PaymentMethod = 'credit_card' | 'debit_card' | 'transfer' | 'cash' | 'other'
 
 export type UserRole = 'admin' | 'standard' | 'alpha_group'
+export type SubscriptionStatus = 'pending' | 'authorized' | 'paused' | 'cancelled'
 
 export interface Profile {
   id: string
   email: string
   full_name: string | null
   role: UserRole
+  tutorial_completed_at: string | null
   created_at: string
+}
+
+export interface Subscription {
+  user_id: string
+  mp_preapproval_id: string | null
+  mp_plan_id: string | null
+  mp_payer_email: string | null
+  status: SubscriptionStatus
+  current_period_end: string | null
+  created_at: string
+  updated_at: string
 }
 
 export interface Category {
@@ -277,6 +290,12 @@ export interface Database {
         Row: Profile
         Insert: Partial<Profile>
         Update: Partial<Profile>
+        Relationships: []
+      }
+      subscriptions: {
+        Row: Subscription
+        Insert: Partial<Subscription>
+        Update: Partial<Subscription>
         Relationships: []
       }
       categories: {

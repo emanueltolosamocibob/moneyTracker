@@ -4,7 +4,9 @@ export type UserRole = 'admin' | 'standard' | 'alpha_group'
 
 export interface AuthenticatedUser {
   userId: string
+  email: string | null
   role: UserRole
+  hasActiveSubscription: boolean
 }
 
 // Service role: bypassa RLS. Solo se usa server-side (funciones de Vercel),
@@ -28,12 +30,32 @@ function parseRole(value: unknown): UserRole {
   return 'alpha_group'
 }
 
+export function isSubscriptionActive(
+  sub: { status?: string | null; current_period_end?: string | null } | null | undefined,
+): boolean {
+  if (!sub || sub.status === 'pending') return false
+  if (!sub.current_period_end) return sub.status === 'authorized'
+  return Date.parse(sub.current_period_end) > Date.now()
+}
+
 export async function getUserAuthFromRequest(authHeader: string | undefined): Promise<AuthenticatedUser | null> {
   const userId = await getUserIdFromRequest(authHeader)
   if (!userId) return null
 
-  const { data } = await supabaseAdmin().from('profiles').select('role').eq('id', userId).maybeSingle()
-  return { userId, role: parseRole(data?.role) }
+  const admin = supabaseAdmin()
+  const [{ data: profile }, { data: subscription }] = await Promise.all([
+    admin.from('profiles').select('role, email').eq('id', userId).maybeSingle(),
+    admin.from('subscriptions').select('status, current_period_end').eq('user_id', userId).maybeSingle(),
+  ])
+
+  const role = parseRole(profile?.role)
+  const hasActiveSubscription = role !== 'alpha_group' || isSubscriptionActive(subscription)
+  return {
+    userId,
+    email: (profile?.email as string | null) ?? null,
+    role,
+    hasActiveSubscription,
+  }
 }
 
 // Las alertas de Telegram se sincronizan bajo la cuenta `admin` dueña de

@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { getUserIdFromRequest } from '../_lib/supabaseAdmin.js'
+import { getUserAuthFromRequest } from '../_lib/supabaseAdmin.js'
 import { getIntradaySeries, type IntradayBar } from '../_lib/priceHistory.js'
 
 // Análisis de una rueda para un símbolo: cómo abrió (gap), qué hizo con ese
@@ -163,9 +163,13 @@ function candidates(symbol: string, market: string): string[] {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const userId = await getUserIdFromRequest(req.headers.authorization)
-  if (!userId) {
+  const auth = await getUserAuthFromRequest(req.headers.authorization)
+  if (!auth) {
     res.status(401).json({ error: 'Unauthorized' })
+    return
+  }
+  if (!auth.hasActiveSubscription) {
+    res.status(402).json({ error: 'Suscripción inactiva o vencida.' })
     return
   }
 

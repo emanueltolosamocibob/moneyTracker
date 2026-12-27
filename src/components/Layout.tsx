@@ -15,6 +15,7 @@ import {
   IconWallet,
   IconZap,
 } from './icons'
+import OnboardingTutorial from './OnboardingTutorial'
 
 const COLLAPSE_KEY = 'sidebarCollapsed'
 
@@ -117,6 +118,7 @@ export default function Layout() {
       <main className="app-content">
         <Outlet />
       </main>
+      <OnboardingTutorial />
     </div>
   )
 }
