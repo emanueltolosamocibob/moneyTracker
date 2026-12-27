@@ -14,10 +14,30 @@ import {
 } from './_lib/mercadoPago.js'
 
 // Función 12 de 12 del plan Hobby de Vercel: concentra toda la gestión de
-// suscripciones de Mercado Pago en un único archivo:
+// suscripciones y administración de usuarios en un único archivo:
 //   - POST ?source=mp-webhook : webhook firmado de Mercado Pago
-//   - GET                     : estado de suscripción + datos del plan (con ?sync=1 consulta a MP)
+//   - GET  ?scope=admin       : listado de usuarios y suscripciones (solo admin)
+//   - POST ?scope=admin       : habilitar +30 días por transferencia o revocar (solo admin)
+//   - GET                     : estado de suscripción + datos del plan + datos de transferencia
 //   - DELETE                  : cancelación de la suscripción del usuario en MP
+
+interface TransferInfo {
+  alias: string | null
+  cbu: string | null
+  holder: string | null
+  bank: string | null
+  contact: string | null
+}
+
+function getTransferInfo(): TransferInfo | null {
+  const alias = process.env.TRANSFER_ALIAS?.trim() || null
+  const cbu = process.env.TRANSFER_CBU?.trim() || null
+  const holder = process.env.TRANSFER_HOLDER?.trim() || null
+  const bank = process.env.TRANSFER_BANK?.trim() || null
+  const contact = process.env.TRANSFER_CONTACT?.trim() || null
+  if (!alias && !cbu && !holder && !bank && !contact) return null
+  return { alias, cbu, holder, bank, contact }
+}
 
 interface SubscriptionRow {
   user_id: string
@@ -172,10 +192,13 @@ async function handleGet(req: VercelRequest, res: VercelResponse) {
 
   let subscription: SubscriptionRow | null = (currentSub as SubscriptionRow | null) ?? null
 
+  const transfer = getTransferInfo()
+
   if (!cfg.configured) {
     res.status(200).json({
       configured: false,
       plan: null,
+      transfer,
       subscription,
       active: auth.role !== 'alpha_group' || isSubscriptionActive(subscription),
     })
@@ -229,6 +252,7 @@ async function handleGet(req: VercelRequest, res: VercelResponse) {
     res.status(200).json({
       configured: true,
       plan,
+      transfer,
       subscription,
       active: auth.role !== 'alpha_group' || isSubscriptionActive(subscription),
     })
@@ -276,6 +300,176 @@ async function handleDelete(req: VercelRequest, res: VercelResponse) {
   }
 }
 
+async function handleAdminGet(req: VercelRequest, res: VercelResponse) {
+  const auth = await getUserAuthFromRequest(req.headers.authorization)
+  if (!auth) {
+    res.status(401).json({ error: 'Unauthorized' })
+    return
+  }
+  if (auth.role !== 'admin') {
+    res.status(403).json({ error: 'Forbidden' })
+    return
+  }
+
+  const admin = supabaseAdmin()
+  const [{ data: profiles, error: profilesErr }, { data: subs, error: subsErr }] = await Promise.all([
+    admin
+      .from('profiles')
+      .select('id, email, full_name, role, created_at')
+      .order('created_at', { ascending: false }),
+    admin
+      .from('subscriptions')
+      .select('user_id, mp_preapproval_id, mp_payer_email, status, current_period_end, updated_at'),
+  ])
+
+  if (profilesErr) {
+    res.status(500).json({ error: profilesErr.message })
+    return
+  }
+  if (subsErr) {
+    res.status(500).json({ error: subsErr.message })
+    return
+  }
+
+  const subByUser = new Map(
+    (subs ?? []).map((s) => [
+      s.user_id as string,
+      s as {
+        user_id: string
+        mp_preapproval_id: string | null
+        mp_payer_email: string | null
+        status: string
+        current_period_end: string | null
+        updated_at: string
+      },
+    ]),
+  )
+
+  const users = (profiles ?? []).map((p) => {
+    const sub = subByUser.get(p.id as string) ?? null
+    const active = p.role !== 'alpha_group' || isSubscriptionActive(sub)
+    const source: 'mercadopago' | 'transfer' | null = !sub
+      ? null
+      : sub.mp_preapproval_id
+        ? 'mercadopago'
+        : 'transfer'
+    return {
+      id: p.id as string,
+      email: p.email as string,
+      fullName: (p.full_name as string | null) ?? null,
+      role: p.role as string,
+      createdAt: p.created_at as string,
+      subscription: sub
+        ? {
+            status: sub.status,
+            currentPeriodEnd: sub.current_period_end,
+            source,
+            updatedAt: sub.updated_at,
+          }
+        : null,
+      active,
+    }
+  })
+
+  res.status(200).json({ users })
+}
+
+async function handleAdminPost(req: VercelRequest, res: VercelResponse) {
+  const auth = await getUserAuthFromRequest(req.headers.authorization)
+  if (!auth) {
+    res.status(401).json({ error: 'Unauthorized' })
+    return
+  }
+  if (auth.role !== 'admin') {
+    res.status(403).json({ error: 'Forbidden' })
+    return
+  }
+
+  const { userId: targetUserId, action, days } = (req.body ?? {}) as {
+    userId?: string
+    action?: string
+    days?: number
+  }
+  if (!targetUserId || typeof targetUserId !== 'string') {
+    res.status(400).json({ error: 'Falta userId.' })
+    return
+  }
+  if (action !== 'grant_month' && action !== 'revoke') {
+    res.status(400).json({ error: 'Acción inválida.' })
+    return
+  }
+
+  const admin = supabaseAdmin()
+  const { data: targetProfile } = await admin
+    .from('profiles')
+    .select('id, email, role')
+    .eq('id', targetUserId)
+    .maybeSingle()
+
+  if (!targetProfile) {
+    res.status(404).json({ error: 'Usuario no encontrado.' })
+    return
+  }
+  if (targetProfile.role === 'admin') {
+    res.status(400).json({ error: 'No se modifica la suscripción de una cuenta admin.' })
+    return
+  }
+
+  const { data: existingSub } = await admin
+    .from('subscriptions')
+    .select('user_id, mp_preapproval_id, mp_plan_id, mp_payer_email, status, current_period_end')
+    .eq('user_id', targetUserId)
+    .maybeSingle()
+
+  const nowMs = Date.now()
+  const nowIso = new Date(nowMs).toISOString()
+
+  if (action === 'grant_month') {
+    const grantDays = Number.isFinite(days) && (days as number) > 0 && (days as number) <= 365 ? Math.round(days as number) : 30
+    const existingEndMs = existingSub?.current_period_end ? Date.parse(existingSub.current_period_end as string) : 0
+    const baseMs = Number.isFinite(existingEndMs) && existingEndMs > nowMs ? existingEndMs : nowMs
+    const nextPeriodEnd = new Date(baseMs + grantDays * 86_400_000).toISOString()
+
+    const { error: upsertErr } = await admin.from('subscriptions').upsert(
+      {
+        user_id: targetUserId,
+        mp_preapproval_id: (existingSub?.mp_preapproval_id as string | null) ?? null,
+        mp_plan_id: (existingSub?.mp_plan_id as string | null) ?? null,
+        mp_payer_email: (existingSub?.mp_payer_email as string | null) ?? (targetProfile.email as string),
+        status: 'authorized',
+        current_period_end: nextPeriodEnd,
+        updated_at: nowIso,
+      },
+      { onConflict: 'user_id' },
+    )
+    if (upsertErr) {
+      res.status(500).json({ error: upsertErr.message })
+      return
+    }
+    res.status(200).json({ ok: true, currentPeriodEnd: nextPeriodEnd, status: 'authorized' })
+    return
+  }
+
+  // action === 'revoke'
+  const { error: revokeErr } = await admin.from('subscriptions').upsert(
+    {
+      user_id: targetUserId,
+      mp_preapproval_id: (existingSub?.mp_preapproval_id as string | null) ?? null,
+      mp_plan_id: (existingSub?.mp_plan_id as string | null) ?? null,
+      mp_payer_email: (existingSub?.mp_payer_email as string | null) ?? (targetProfile.email as string),
+      status: 'cancelled',
+      current_period_end: nowIso,
+      updated_at: nowIso,
+    },
+    { onConflict: 'user_id' },
+  )
+  if (revokeErr) {
+    res.status(500).json({ error: revokeErr.message })
+    return
+  }
+  res.status(200).json({ ok: true, currentPeriodEnd: nowIso, status: 'cancelled' })
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.query.source === 'mp-webhook') {
     if (req.method !== 'POST') {
@@ -283,6 +477,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return
     }
     await handleWebhook(req, res)
+    return
+  }
+
+  if (req.query.scope === 'admin') {
+    if (req.method === 'GET') {
+      await handleAdminGet(req, res)
+      return
+    }
+    if (req.method === 'POST') {
+      await handleAdminPost(req, res)
+      return
+    }
+    res.status(405).json({ error: 'Method not allowed' })
     return
   }
 
