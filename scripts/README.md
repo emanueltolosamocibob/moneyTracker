@@ -23,6 +23,21 @@ Con esas cuatro variables (`TELEGRAM_API_ID`, `TELEGRAM_API_HASH`,
 `TELEGRAM_SESSION`, `TELEGRAM_CHAT_ID`) ya funciona el sync por Vercel (botón
 "Sincronizar" en Inversiones + el cron diario).
 
+## gmail-login.mjs
+
+Genera un `refresh_token` de Gmail (`gmail.readonly`) usando un cliente OAuth
+privado en modo Testing, independiente del login público de Supabase (que solo
+pide `openid email profile` para poder estar en Producción sin auditoría CASA):
+
+```bash
+GMAIL_CLIENT_ID=... GMAIL_CLIENT_SECRET=... node scripts/gmail-login.mjs
+```
+
+En ese cliente OAuth privado de Google Cloud, agregá
+`http://localhost:3333/callback` como *Authorized redirect URI*. Si además
+pasás `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, guarda el token directo en
+`gmail_connections` para tu cuenta.
+
 ## seed-demo-transactions.mjs
 
 Script de un solo uso para poblar la pantalla de Transacciones con datos de
