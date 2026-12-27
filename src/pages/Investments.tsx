@@ -16,6 +16,22 @@ const MARKET_CURRENCY: Record<InvestmentMarket, string> = {
   world: 'USD',
 }
 
+const MOVEMENT_PERIODS = [
+  { days: 30, label: '30 días' },
+  { days: 60, label: '60 días' },
+  { days: 90, label: '90 días' },
+  { days: 120, label: '120 días' },
+  { days: 365, label: '1 año' },
+]
+
+type MovementPeriodMode = 'preset' | 'custom'
+
+function dateDaysAgoStr(days: number) {
+  const d = new Date()
+  d.setDate(d.getDate() - days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 function formatMoney(amount: number, currency: string) {
   return amount.toLocaleString('es-AR', { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
@@ -112,6 +128,11 @@ export default function Investments() {
   const [editSalePrice, setEditSalePrice] = useState('')
   const [editSaleSaving, setEditSaleSaving] = useState(false)
   const [editSaleError, setEditSaleError] = useState<string | null>(null)
+
+  const [movementPeriodMode, setMovementPeriodMode] = useState<MovementPeriodMode>('preset')
+  const [movementDays, setMovementDays] = useState(30)
+  const [movementFrom, setMovementFrom] = useState('')
+  const [movementTo, setMovementTo] = useState('')
 
   async function load() {
     if (!user) return
@@ -232,6 +253,15 @@ export default function Investments() {
 
     return rows.sort((a, b) => (a.sortDate < b.sortDate ? 1 : a.sortDate > b.sortDate ? -1 : 0))
   }, [lots, sales])
+
+  const filteredMovements = useMemo(() => {
+    if (movementPeriodMode === 'custom') {
+      if (!movementFrom || !movementTo) return []
+      return movements.filter((m) => m.sortDate >= movementFrom && m.sortDate <= movementTo)
+    }
+    const cutoff = dateDaysAgoStr(movementDays)
+    return movements.filter((m) => m.sortDate >= cutoff)
+  }, [movements, movementPeriodMode, movementDays, movementFrom, movementTo])
 
   const lotById = useMemo(() => new Map(lots.map((l) => [l.id, l])), [lots])
 
@@ -608,8 +638,45 @@ export default function Investments() {
       )}
 
       <h3 className="tx-section-heading">Movimientos</h3>
-      {movements.length === 0 ? (
+      <div className="tg-filters">
+        <div className="type-toggle tg-period" role="group" aria-label="Período de movimientos">
+          {MOVEMENT_PERIODS.map((p) => (
+            <button
+              key={p.days}
+              type="button"
+              className={movementPeriodMode === 'preset' && movementDays === p.days ? 'active' : ''}
+              onClick={() => {
+                setMovementPeriodMode('preset')
+                setMovementDays(p.days)
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={movementPeriodMode === 'custom' ? 'active' : ''}
+            onClick={() => setMovementPeriodMode('custom')}
+          >
+            Personalizado
+          </button>
+        </div>
+      </div>
+
+      {movementPeriodMode === 'custom' && (
+        <div className="budget-custom-range">
+          <DateField value={movementFrom} onChange={setMovementFrom} />
+          <span>–</span>
+          <DateField value={movementTo} onChange={setMovementTo} />
+        </div>
+      )}
+
+      {movementPeriodMode === 'custom' && (!movementFrom || !movementTo) ? (
+        <p className="empty-state">Elegí las dos fechas del rango para ver los movimientos.</p>
+      ) : movements.length === 0 ? (
         <p className="empty-state">Todavía no hay movimientos.</p>
+      ) : filteredMovements.length === 0 ? (
+        <p className="empty-state">No hay movimientos en este período.</p>
       ) : (
         <div className="tx-table-scroll">
           <table className="tx-table">
@@ -627,7 +694,7 @@ export default function Investments() {
               </tr>
             </thead>
             <tbody>
-              {movements.map((m) => {
+              {filteredMovements.map((m) => {
                 const currency = MARKET_CURRENCY[m.market]
                 const gainClass = m.gainAmount == null ? '' : m.gainAmount >= 0 ? 'income' : 'negative'
                 const handleRowDoubleClick = () => {

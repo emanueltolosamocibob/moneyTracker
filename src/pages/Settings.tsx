@@ -46,6 +46,13 @@ export default function Settings() {
 
   async function load() {
     setLoading(true)
+    if (isAlphaGroup) {
+      const { data: bankRows, error: bankError } = await supabase.from('banks').select('*').order('name')
+      if (bankError) setError(bankError.message)
+      setBanks(bankRows ?? [])
+      setLoading(false)
+      return
+    }
     const [
       { data: cats, error: catError },
       { data: sources, error: sourceError },
@@ -65,10 +72,6 @@ export default function Settings() {
   }
 
   useEffect(() => {
-    if (isAlphaGroup) {
-      setLoading(false)
-      return
-    }
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAlphaGroup])
@@ -221,38 +224,55 @@ export default function Settings() {
     closeClearTransactions()
   }
 
-  if (isAlphaGroup) {
-    return (
-      <div>
-        <h2>Configuración</h2>
-
-        <div className="settings-grid">
-          <section className="settings-panel">
-            <div className="settings-panel-header">
-              <h3>Cuenta</h3>
-              <span className="tg-badge">AlphaGroup</span>
-            </div>
-            <p className="empty-state">{user?.email}</p>
-            {isPreviewingAlphaGroup && (
-              <button type="button" className="gmail-scan-btn" onClick={() => setPreviewAlphaGroup(false)}>
-                <IconEye size={14} /> Volver a vista Admin
-              </button>
-            )}
-          </section>
-
-          <section className="settings-panel">
-            <div className="settings-panel-header">
-              <h3>Suscripción</h3>
-              <span className="tg-badge">Mercado Pago</span>
-            </div>
-            <p className="empty-state">
-              Próximamente vas a poder gestionar tu suscripción y medios de pago con Mercado Pago desde acá.
-            </p>
-          </section>
-        </div>
+  const banksPanel = (
+    <section className="settings-panel">
+      <div className="settings-panel-header">
+        <h3>Bancos</h3>
+        <button type="button" className="gmail-scan-btn" onClick={openNewBank}>
+          <IconPlus size={14} /> Agregar
+        </button>
       </div>
-    )
-  }
+      {banks.length === 0 ? (
+        <p className="empty-state">Todavía no tenés bancos cargados.</p>
+      ) : (
+        <div className="tx-table-scroll">
+          <table className="tx-table">
+            <thead>
+              <tr>
+                <th>Banco</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {banks.map((b) => (
+                <tr key={b.id}>
+                  <td className="tx-merchant">{b.name}</td>
+                  <td className="tx-actions">
+                    <button
+                      type="button"
+                      className="tx-edit-btn"
+                      aria-label={`Editar ${b.name}`}
+                      onClick={() => openEditBank(b)}
+                    >
+                      <IconPencil size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="tx-delete-btn"
+                      aria-label={`Eliminar ${b.name}`}
+                      onClick={() => setPendingDelete({ kind: 'bank', id: b.id, name: b.name })}
+                    >
+                      <IconTrash size={14} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
 
   return (
     <div>
@@ -262,6 +282,35 @@ export default function Settings() {
 
       {loading ? (
         <p>Cargando...</p>
+      ) : isAlphaGroup ? (
+        <div className="settings-grid">
+          {banksPanel}
+
+          <div className="settings-column">
+            <section className="settings-panel">
+              <div className="settings-panel-header">
+                <h3>Cuenta</h3>
+                <span className="tg-badge">AlphaGroup</span>
+              </div>
+              <p className="empty-state">{user?.email}</p>
+              {isPreviewingAlphaGroup && (
+                <button type="button" className="gmail-scan-btn" onClick={() => setPreviewAlphaGroup(false)}>
+                  <IconEye size={14} /> Volver a vista Admin
+                </button>
+              )}
+            </section>
+
+            <section className="settings-panel">
+              <div className="settings-panel-header">
+                <h3>Suscripción</h3>
+                <span className="tg-badge">Mercado Pago</span>
+              </div>
+              <p className="empty-state">
+                Próximamente vas a poder gestionar tu suscripción y medios de pago con Mercado Pago desde acá.
+              </p>
+            </section>
+          </div>
+        </div>
       ) : (
         <div className="settings-grid">
           <section className="settings-panel">
@@ -365,58 +414,12 @@ export default function Settings() {
               )}
             </section>
 
-            <section className="settings-panel">
-              <div className="settings-panel-header">
-                <h3>Bancos</h3>
-                <button type="button" className="gmail-scan-btn" onClick={openNewBank}>
-                  <IconPlus size={14} /> Agregar
-                </button>
-              </div>
-              {banks.length === 0 ? (
-                <p className="empty-state">Todavía no tenés bancos cargados.</p>
-              ) : (
-                <div className="tx-table-scroll">
-                  <table className="tx-table">
-                    <thead>
-                      <tr>
-                        <th>Banco</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {banks.map((b) => (
-                        <tr key={b.id}>
-                          <td className="tx-merchant">{b.name}</td>
-                          <td className="tx-actions">
-                            <button
-                              type="button"
-                              className="tx-edit-btn"
-                              aria-label={`Editar ${b.name}`}
-                              onClick={() => openEditBank(b)}
-                            >
-                              <IconPencil size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="tx-delete-btn"
-                              aria-label={`Eliminar ${b.name}`}
-                              onClick={() => setPendingDelete({ kind: 'bank', id: b.id, name: b.name })}
-                            >
-                              <IconTrash size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
+            {banksPanel}
           </div>
         </div>
       )}
 
-      {actualRole === 'admin' && (
+      {!isAlphaGroup && actualRole === 'admin' && (
         <section className="settings-panel settings-danger-zone">
           <div className="settings-panel-header">
             <h3>Vista previa</h3>
@@ -439,18 +442,20 @@ export default function Settings() {
         </section>
       )}
 
-      <section className="settings-panel settings-danger-zone">
-        <div className="settings-panel-header">
-          <h3>Transacciones</h3>
-        </div>
-        <p className="empty-state">
-          Elimina todas tus transacciones (manuales y las traídas de Gmail) de forma permanente. Las de Gmail no
-          vuelven a traerse solas en el próximo escaneo.
-        </p>
-        <button type="button" className="gmail-scan-btn danger" onClick={openClearTransactions}>
-          <IconTrash size={14} /> Vaciar
-        </button>
-      </section>
+      {!isAlphaGroup && (
+        <section className="settings-panel settings-danger-zone">
+          <div className="settings-panel-header">
+            <h3>Transacciones</h3>
+          </div>
+          <p className="empty-state">
+            Elimina todas tus transacciones (manuales y las traídas de Gmail) de forma permanente. Las de Gmail no
+            vuelven a traerse solas en el próximo escaneo.
+          </p>
+          <button type="button" className="gmail-scan-btn danger" onClick={openClearTransactions}>
+            <IconTrash size={14} /> Vaciar
+          </button>
+        </section>
+      )}
 
       {categoryModal && (
         <Modal>
