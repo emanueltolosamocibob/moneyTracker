@@ -27,6 +27,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(403).json({ error: 'Forbidden' })
     return
   }
+  if (!auth.hasActiveSubscription) {
+    res.status(402).json({ error: 'Suscripción inactiva o vencida.' })
+    return
+  }
 
   const chatId = process.env.TELEGRAM_CHAT_ID
   if (!chatId) {

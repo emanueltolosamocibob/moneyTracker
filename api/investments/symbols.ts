@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { getUserIdFromRequest } from '../_lib/supabaseAdmin.js'
+import { getUserAuthFromRequest } from '../_lib/supabaseAdmin.js'
 
 const MAX_RESULTS = 20
 
@@ -72,9 +72,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  const userId = await getUserIdFromRequest(req.headers.authorization)
-  if (!userId) {
+  const auth = await getUserAuthFromRequest(req.headers.authorization)
+  if (!auth) {
     res.status(401).json({ error: 'Unauthorized' })
+    return
+  }
+  if (!auth.hasActiveSubscription) {
+    res.status(402).json({ error: 'Suscripción inactiva o vencida.' })
     return
   }
 

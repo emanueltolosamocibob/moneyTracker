@@ -3,16 +3,49 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../lib/AuthContext'
 import type { Bank, Category, IncomeSource } from '../types/database'
-import { IconEye, IconPencil, IconPlus, IconTrash } from '../components/icons'
+import { IconEye, IconHelpCircle, IconPencil, IconPlus, IconRefresh, IconTrash } from '../components/icons'
 import Modal from '../components/Modal'
 import { getCategoryIcon, ICON_OPTIONS } from '../lib/categoryIcons'
+import type { MpPlanInfo } from '../components/SubscriptionGate'
 
 type PendingDelete = { kind: 'category' | 'income_source' | 'bank'; id: string; name: string }
 
+const SUB_STATUS_LABELS: Record<string, string> = {
+  authorized: 'Activa',
+  cancelled: 'Cancelada',
+  paused: 'Pausada',
+  pending: 'Pendiente',
+}
+
+function formatDateShort(iso: string) {
+  return new Date(iso).toLocaleDateString('es-AR')
+}
+
+function formatPlanPrice(amount: number, currency: string) {
+  return amount.toLocaleString('es-AR', { style: 'currency', currency, maximumFractionDigits: 0 })
+}
+
 export default function Settings() {
-  const { user, role, actualRole, isPreviewingAlphaGroup, setPreviewAlphaGroup } = useAuth()
+  const {
+    user,
+    role,
+    actualRole,
+    subscription,
+    refreshAccountState,
+    openTutorial,
+    isPreviewingAlphaGroup,
+    setPreviewAlphaGroup,
+    setPreviewPaywall,
+  } = useAuth()
   const navigate = useNavigate()
   const isAlphaGroup = role === 'alpha_group'
+
+  const [mpPlan, setMpPlan] = useState<MpPlanInfo | null>(null)
+  const [mpConfigured, setMpConfigured] = useState(true)
+  const [subSyncing, setSubSyncing] = useState(false)
+  const [subCancelling, setSubCancelling] = useState(false)
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [subError, setSubError] = useState<string | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([])
   const [banks, setBanks] = useState<Bank[]>([])
@@ -71,8 +104,53 @@ export default function Settings() {
     setLoading(false)
   }
 
+  async function loadSubscriptionMeta(sync = false) {
+    setSubError(null)
+    if (sync) setSubSyncing(true)
+    try {
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) return
+      const res = await fetch(`/api/subscriptions${sync ? '?sync=1' : ''}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'No se pudo consultar la suscripción.')
+      setMpConfigured(Boolean(json.configured))
+      setMpPlan((json.plan as MpPlanInfo | null) ?? null)
+      if (sync) await refreshAccountState()
+    } catch (err) {
+      setSubError((err as Error).message)
+    } finally {
+      if (sync) setSubSyncing(false)
+    }
+  }
+
+  async function handleCancelSubscription() {
+    setSubCancelling(true)
+    setSubError(null)
+    try {
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) return
+      const res = await fetch('/api/subscriptions', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'No se pudo cancelar la suscripción.')
+      setCancelModalOpen(false)
+      await refreshAccountState()
+    } catch (err) {
+      setSubError((err as Error).message)
+    } finally {
+      setSubCancelling(false)
+    }
+  }
+
   useEffect(() => {
     load()
+    if (isAlphaGroup) loadSubscriptionMeta(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAlphaGroup])
 
@@ -293,21 +371,91 @@ export default function Settings() {
                 <span className="tg-badge">AlphaGroup</span>
               </div>
               <p className="empty-state">{user?.email}</p>
-              {isPreviewingAlphaGroup && (
-                <button type="button" className="gmail-scan-btn" onClick={() => setPreviewAlphaGroup(false)}>
-                  <IconEye size={14} /> Volver a vista Admin
+              <div className="settings-inline-actions">
+                <button type="button" className="gmail-scan-btn" onClick={openTutorial}>
+                  <IconHelpCircle size={14} /> Ver tutorial
                 </button>
-              )}
+                {isPreviewingAlphaGroup && (
+                  <>
+                    <button type="button" className="gmail-scan-btn" onClick={() => setPreviewPaywall(true)}>
+                      <IconEye size={14} /> Ver pantalla de pago
+                    </button>
+                    <button type="button" className="gmail-scan-btn" onClick={() => setPreviewAlphaGroup(false)}>
+                      <IconEye size={14} /> Volver a vista Admin
+                    </button>
+                  </>
+                )}
+              </div>
             </section>
 
             <section className="settings-panel">
               <div className="settings-panel-header">
                 <h3>Suscripción</h3>
-                <span className="tg-badge">Mercado Pago</span>
+                <span className="tg-badge">
+                  {subscription ? SUB_STATUS_LABELS[subscription.status] ?? subscription.status : 'Mercado Pago'}
+                </span>
               </div>
-              <p className="empty-state">
-                Próximamente vas a poder gestionar tu suscripción y medios de pago con Mercado Pago desde acá.
-              </p>
+              {!mpConfigured ? (
+                <p className="empty-state">La suscripción con Mercado Pago todavía no está configurada.</p>
+              ) : subscription ? (
+                <>
+                  <p className="empty-state">
+                    {mpPlan?.amount != null && (
+                      <>
+                        Plan mensual: <strong>{formatPlanPrice(mpPlan.amount, mpPlan.currency)}</strong>
+                        <br />
+                      </>
+                    )}
+                    {subscription.current_period_end && (
+                      <>
+                        {subscription.status === 'authorized' ? 'Próximo cobro / vigente hasta: ' : 'Acceso vigente hasta: '}
+                        <strong>{formatDateShort(subscription.current_period_end)}</strong>
+                      </>
+                    )}
+                  </p>
+                  <div className="settings-inline-actions">
+                    <button
+                      type="button"
+                      className="gmail-scan-btn"
+                      disabled={subSyncing}
+                      onClick={() => loadSubscriptionMeta(true)}
+                    >
+                      <IconRefresh size={14} /> {subSyncing ? 'Actualizando...' : 'Actualizar estado'}
+                    </button>
+                    {subscription.status === 'authorized' && subscription.mp_preapproval_id && (
+                      <button
+                        type="button"
+                        className="gmail-scan-btn danger"
+                        onClick={() => {
+                          setSubError(null)
+                          setCancelModalOpen(true)
+                        }}
+                      >
+                        Cancelar suscripción
+                      </button>
+                    )}
+                    {subscription.status !== 'authorized' && mpPlan?.checkoutUrl && (
+                      <a href={mpPlan.checkoutUrl} className="gmail-scan-btn">
+                        Renovar en Mercado Pago
+                      </a>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="empty-state">
+                    {isPreviewingAlphaGroup
+                      ? 'En modo vista previa (admin) no tenés una suscripción activa asociada.'
+                      : 'No encontramos una suscripción activa.'}
+                  </p>
+                  {mpPlan?.checkoutUrl && (
+                    <a href={mpPlan.checkoutUrl} className="gmail-scan-btn">
+                      Gestionar en Mercado Pago
+                    </a>
+                  )}
+                </>
+              )}
+              {subError && <p className="error">{subError}</p>}
             </section>
           </div>
         </div>
@@ -429,16 +577,24 @@ export default function Settings() {
             Recorre la app exactamente como la ve un cliente de AlphaGroup (menú reducido, alertas en solo lectura y
             sin Noticias).
           </p>
-          <button
-            type="button"
-            className="gmail-scan-btn"
-            onClick={() => {
-              setPreviewAlphaGroup(true)
-              navigate('/investments')
-            }}
-          >
-            <IconEye size={14} /> Ver como AlphaGroup
-          </button>
+          <div className="settings-inline-actions">
+            <button
+              type="button"
+              className="gmail-scan-btn"
+              onClick={() => {
+                setPreviewAlphaGroup(true)
+                navigate('/investments')
+              }}
+            >
+              <IconEye size={14} /> Ver como AlphaGroup
+            </button>
+            <button type="button" className="gmail-scan-btn" onClick={() => setPreviewPaywall(true)}>
+              <IconEye size={14} /> Ver pantalla de pago
+            </button>
+            <button type="button" className="gmail-scan-btn" onClick={openTutorial}>
+              <IconHelpCircle size={14} /> Ver tutorial
+            </button>
+          </div>
         </section>
       )}
 
@@ -569,6 +725,30 @@ export default function Settings() {
             </button>
             <button type="button" className="danger" onClick={confirmDelete} disabled={deleting}>
               {deleting ? 'Eliminando...' : 'Eliminar'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {cancelModalOpen && (
+        <Modal>
+          <h3>Cancelar suscripción</h3>
+          <p>
+            Se va a cancelar la renovación automática en Mercado Pago.
+            {subscription?.current_period_end && (
+              <>
+                {' '}
+                Vas a seguir teniendo acceso hasta el <strong>{formatDateShort(subscription.current_period_end)}</strong>.
+              </>
+            )}
+          </p>
+          {subError && <p className="error">{subError}</p>}
+          <div className="modal-actions">
+            <button type="button" onClick={() => setCancelModalOpen(false)} disabled={subCancelling}>
+              Volver
+            </button>
+            <button type="button" className="danger" onClick={handleCancelSubscription} disabled={subCancelling}>
+              {subCancelling ? 'Cancelando...' : 'Confirmar cancelación'}
             </button>
           </div>
         </Modal>
