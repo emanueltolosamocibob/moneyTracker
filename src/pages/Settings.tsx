@@ -10,6 +10,27 @@ import type { MpPlanInfo } from '../components/SubscriptionGate'
 
 type PendingDelete = { kind: 'category' | 'income_source' | 'bank'; id: string; name: string }
 
+interface AdminUserRow {
+  id: string
+  email: string
+  fullName: string | null
+  role: string
+  createdAt: string
+  subscription: {
+    status: string
+    currentPeriodEnd: string | null
+    source: 'mercadopago' | 'transfer' | null
+    updatedAt: string
+  } | null
+  active: boolean
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: 'Admin',
+  standard: 'Estándar',
+  alpha_group: 'AlphaGroup',
+}
+
 const SUB_STATUS_LABELS: Record<string, string> = {
   authorized: 'Activa',
   cancelled: 'Cancelada',
@@ -46,6 +67,13 @@ export default function Settings() {
   const [subCancelling, setSubCancelling] = useState(false)
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
   const [subError, setSubError] = useState<string | null>(null)
+
+  const [adminUsers, setAdminUsers] = useState<AdminUserRow[]>([])
+  const [adminUsersLoading, setAdminUsersLoading] = useState(false)
+  const [adminUsersError, setAdminUsersError] = useState<string | null>(null)
+  const [adminSearch, setAdminSearch] = useState('')
+  const [adminBusyId, setAdminBusyId] = useState<string | null>(null)
+  const [pendingRevokeUser, setPendingRevokeUser] = useState<AdminUserRow | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([])
   const [banks, setBanks] = useState<Bank[]>([])
@@ -148,11 +176,59 @@ export default function Settings() {
     }
   }
 
+  async function loadAdminUsers() {
+    if (actualRole !== 'admin' || isAlphaGroup) return
+    setAdminUsersLoading(true)
+    setAdminUsersError(null)
+    try {
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) return
+      const res = await fetch('/api/subscriptions?scope=admin', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'No se pudieron cargar los usuarios.')
+      setAdminUsers((json.users as AdminUserRow[]) ?? [])
+    } catch (err) {
+      setAdminUsersError((err as Error).message)
+    } finally {
+      setAdminUsersLoading(false)
+    }
+  }
+
+  async function handleAdminSubscriptionAction(target: AdminUserRow, action: 'grant_month' | 'revoke') {
+    setAdminBusyId(target.id)
+    setAdminUsersError(null)
+    try {
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) return
+      const res = await fetch('/api/subscriptions?scope=admin', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ userId: target.id, action, days: 30 }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'No se pudo actualizar la suscripción.')
+      setPendingRevokeUser(null)
+      await loadAdminUsers()
+    } catch (err) {
+      setAdminUsersError((err as Error).message)
+    } finally {
+      setAdminBusyId(null)
+    }
+  }
+
   useEffect(() => {
     load()
     if (isAlphaGroup) loadSubscriptionMeta(false)
+    else if (actualRole === 'admin') loadAdminUsers()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAlphaGroup])
+  }, [isAlphaGroup, actualRole])
 
   function openNewCategory() {
     setCategoryName('')
@@ -568,6 +644,132 @@ export default function Settings() {
       )}
 
       {!isAlphaGroup && actualRole === 'admin' && (
+        <section className="settings-panel settings-admin-users">
+          <div className="settings-panel-header">
+            <h3>Usuarios y suscripciones</h3>
+            <div className="settings-inline-actions">
+              <input
+                type="search"
+                className="settings-search-input"
+                placeholder="Buscar por email o nombre..."
+                value={adminSearch}
+                onChange={(e) => setAdminSearch(e.target.value)}
+              />
+              <button
+                type="button"
+                className="gmail-scan-btn"
+                disabled={adminUsersLoading}
+                onClick={loadAdminUsers}
+              >
+                <IconRefresh size={14} /> {adminUsersLoading ? 'Actualizando...' : 'Actualizar'}
+              </button>
+            </div>
+          </div>
+          {adminUsersError && <p className="error">{adminUsersError}</p>}
+          {adminUsersLoading && adminUsers.length === 0 ? (
+            <p className="empty-state">Cargando usuarios...</p>
+          ) : adminUsers.length === 0 ? (
+            <p className="empty-state">Todavía no hay usuarios registrados.</p>
+          ) : (
+            <div className="tx-table-scroll">
+              <table className="tx-table">
+                <thead>
+                  <tr>
+                    <th>Usuario</th>
+                    <th>Rol</th>
+                    <th>Suscripción</th>
+                    <th>Vigente hasta</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {adminUsers
+                    .filter((u) => {
+                      const q = adminSearch.trim().toLowerCase()
+                      if (!q) return true
+                      return (
+                        u.email.toLowerCase().includes(q) ||
+                        (u.fullName?.toLowerCase().includes(q) ?? false)
+                      )
+                    })
+                    .map((u) => {
+                      const busy = adminBusyId === u.id
+                      const sub = u.subscription
+                      return (
+                        <tr key={u.id}>
+                          <td>
+                            <div className="admin-user-cell">
+                              <span>{u.email}</span>
+                              {u.fullName && <small className="tg-muted">{u.fullName}</small>}
+                            </div>
+                          </td>
+                          <td>
+                            <span className="tg-badge">{ROLE_LABELS[u.role] ?? u.role}</span>
+                          </td>
+                          <td>
+                            {u.role !== 'alpha_group' ? (
+                              <span className="tg-muted">No requiere</span>
+                            ) : u.active ? (
+                              <>
+                                <span className="tg-status-badge tg-status-open">Activa</span>
+                                {sub?.source && (
+                                  <span className="tg-badge">
+                                    {sub.source === 'mercadopago' ? 'MP' : 'Transferencia'}
+                                  </span>
+                                )}
+                              </>
+                            ) : sub ? (
+                              <span className="tg-status-badge tg-status-closed">
+                                {SUB_STATUS_LABELS[sub.status] ?? 'Vencida'}
+                              </span>
+                            ) : (
+                              <span className="tg-muted">Sin suscripción</span>
+                            )}
+                          </td>
+                          <td>
+                            {u.role !== 'alpha_group'
+                              ? '—'
+                              : sub?.currentPeriodEnd
+                                ? formatDateShort(sub.currentPeriodEnd)
+                                : '—'}
+                          </td>
+                          <td>
+                            {u.role === 'admin' ? (
+                              <span className="tg-muted">Acceso completo</span>
+                            ) : (
+                              <div className="settings-inline-actions">
+                                <button
+                                  type="button"
+                                  className="gmail-scan-btn"
+                                  disabled={busy}
+                                  onClick={() => handleAdminSubscriptionAction(u, 'grant_month')}
+                                >
+                                  <IconPlus size={12} /> {busy ? 'Guardando...' : '+30 días'}
+                                </button>
+                                {u.active && u.role === 'alpha_group' && (
+                                  <button
+                                    type="button"
+                                    className="gmail-scan-btn danger"
+                                    disabled={busy}
+                                    onClick={() => setPendingRevokeUser(u)}
+                                  >
+                                    Revocar
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {!isAlphaGroup && actualRole === 'admin' && (
         <section className="settings-panel settings-danger-zone">
           <div className="settings-panel-header">
             <h3>Vista previa</h3>
@@ -725,6 +927,33 @@ export default function Settings() {
             </button>
             <button type="button" className="danger" onClick={confirmDelete} disabled={deleting}>
               {deleting ? 'Eliminando...' : 'Eliminar'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {pendingRevokeUser && (
+        <Modal>
+          <h3>Revocar suscripción</h3>
+          <p>
+            Se va a dar de baja el acceso inmediato de <strong>{pendingRevokeUser.email}</strong>. Va a ver la pantalla
+            de renovación hasta que pague o le vuelvas a habilitar 30 días.
+          </p>
+          <div className="modal-actions">
+            <button
+              type="button"
+              onClick={() => setPendingRevokeUser(null)}
+              disabled={adminBusyId === pendingRevokeUser.id}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={adminBusyId === pendingRevokeUser.id}
+              onClick={() => handleAdminSubscriptionAction(pendingRevokeUser, 'revoke')}
+            >
+              {adminBusyId === pendingRevokeUser.id ? 'Revocando...' : 'Revocar acceso'}
             </button>
           </div>
         </Modal>

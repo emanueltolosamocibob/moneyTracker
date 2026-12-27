@@ -3331,3 +3331,318 @@ a.google-btn {
   display: flex;
   gap: 0.5rem;
 }
+
+/* --- Transferencia en paywall y panel admin de usuarios --- */
+
+.transfer-box {
+  width: 100%;
+  text-align: left;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 0.85rem;
+}
+
+.transfer-box > strong {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.92rem;
+}
+
+.transfer-amount {
+  margin: 0 0 0.6rem !important;
+  max-width: none !important;
+  font-size: 0.85rem !important;
+}
+
+.transfer-amount strong {
+  font-family: var(--font-mono);
+  color: #fff;
+}
+
+.transfer-details {
+  margin: 0 0 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.transfer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.transfer-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.transfer-row dt {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.transfer-row dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #fff;
+  word-break: break-all;
+}
+
+.transfer-row code {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.transfer-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.transfer-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.transfer-hint {
+  margin: 0 !important;
+  max-width: none !important;
+  font-size: 0.8rem !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  line-height: 1.45;
+}
+
+.settings-admin-users {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.settings-search-input {
+  padding: 0.4rem 0.65rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.85rem;
+  min-width: 210px;
+}
+
+.settings-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.admin-user-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+/* --- Login landing: título AutoGasto, paneles de ejemplo e info --- */
+
+.auth-screen.login-landing {
+  align-items: flex-start;
+  padding: 3rem 1.5rem 4rem;
+}
+
+.login-container {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3rem;
+}
+
+.login-hero {
+  max-width: 560px;
+}
+
+.login-brand {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.85rem;
+  margin-bottom: 1.25rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.login-section {
+  width: 100%;
+  text-align: left;
+}
+
+.login-section-label {
+  text-align: center;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.65);
+  margin: 0 0 1rem;
+}
+
+.login-previews-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.login-preview-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.1rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+}
+
+.login-preview-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.login-preview-header .tg-badge {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.login-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.login-preview-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.82rem;
+}
+
+.login-preview-symbol {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: #fff;
+}
+
+.login-preview-sub {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.76rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.login-preview-metric {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.login-preview-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+}
+
+.login-preview-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.login-preview-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.login-preview-foot {
+  margin: auto 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.login-info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.login-info-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.15rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.login-info-card h3 {
+  margin: 0.15rem 0 0;
+  font-size: 0.98rem;
+  color: #fff;
+}
+
+.login-info-card p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.76);
+}
+
+@media (max-width: 860px) {
+  .login-previews-grid,
+  .login-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-search-input {
+    min-width: 0;
+    width: 100%;
+  }
+}
