@@ -14,20 +14,16 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // tanto tipamos manualmente en el punto de uso con los tipos de src/types.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
-// Gmail readonly es un scope "sensible" de Google: requiere access_type=offline
-// y prompt=consent para que Google devuelva un refresh_token reutilizable,
-// que guardamos server-side para poder escanear la casilla en background.
-const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
-
+// Login público con Google: solo scopes básicos (openid/email/profile), sin
+// `gmail.readonly` ni `access_type=offline`. Esto permite publicar la app de
+// OAuth en Producción sin auditoría CASA y sin pedir acceso al correo a los
+// clientes. El refresh_token de Gmail para el escaneo del admin se gestiona
+// por separado (ver scripts/gmail-login.mjs y api/_lib/gmail.ts).
 export async function signInWithGoogle() {
   return supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      scopes: `openid email profile ${GMAIL_READONLY_SCOPE}`,
-      queryParams: {
-        access_type: 'offline',
-        prompt: 'consent',
-      },
+      scopes: 'openid email profile',
       redirectTo: `${window.location.origin}/auth/callback`,
     },
   })

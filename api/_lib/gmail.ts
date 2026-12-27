@@ -2,12 +2,19 @@ const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me'
 
 export async function refreshAccessToken(refreshToken: string): Promise<string> {
+  // Permite usar un cliente OAuth separado (en Testing, solo para Gmail del
+  // admin) sin tocar el cliente OAuth público de login de Supabase (en
+  // Producción, solo con scopes básicos). Si no se definen GMAIL_CLIENT_*,
+  // mantiene compatibilidad con GOOGLE_CLIENT_*.
+  const clientId = process.env.GMAIL_CLIENT_ID || process.env.GOOGLE_CLIENT_ID!
+  const clientSecret = process.env.GMAIL_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET!
+
   const res = await fetch(GOOGLE_TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: process.env.GOOGLE_CLIENT_ID!,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      client_id: clientId,
+      client_secret: clientSecret,
       refresh_token: refreshToken,
       grant_type: 'refresh_token',
     }),

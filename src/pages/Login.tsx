@@ -13,19 +13,18 @@ export default function Login() {
     <div className="auth-screen gradient-bg">
       <div className="auth-card">
         <h1>
-          Tus gastos,
+          Tus finanzas,
           <br />
-          en piloto
+          en un solo
           <br />
-          automático.
+          lugar.
         </h1>
-        <p>Seguimiento de gastos personales, detectados solos a partir de tu Gmail.</p>
+        <p>Seguimiento de inversiones, alertas, préstamos y objetivos desde tu cuenta.</p>
         <button className="google-btn" onClick={() => signInWithGoogle()}>
           <IconGoogle /> Continuar con Google
         </button>
         <p className="auth-note">
-          Vamos a pedirte acceso de solo lectura a Gmail para detectar mails de
-          confirmación de pagos. Nunca enviamos ni modificamos correos.
+          Usamos tu cuenta de Google únicamente para iniciar sesión de forma segura.
         </p>
       </div>
     </div>
