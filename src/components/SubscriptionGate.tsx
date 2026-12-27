@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabaseClient'
-import { IconEye, IconLogout, IconRefresh } from './icons'
+import { IconEye, IconLogout, IconMercadoPago, IconRefresh } from './icons'
 
 export interface MpPlanInfo {
   id: string
@@ -33,7 +33,6 @@ export default function SubscriptionGate() {
   const [configured, setConfigured] = useState(true)
   const [loading, setLoading] = useState(true)
   const [checking, setChecking] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const preapprovalFromUrl = searchParams.get('preapproval_id')
@@ -41,7 +40,6 @@ export default function SubscriptionGate() {
 
   async function fetchSubscription(sync: boolean, preapprovalId?: string | null) {
     setError(null)
-    setNotice(null)
     if (sync) setChecking(true)
     else setLoading(true)
 
@@ -72,11 +70,6 @@ export default function SubscriptionGate() {
           setSearchParams(next, { replace: true })
         }
         await refreshAccountState()
-        if (!json.active && !isPreviewingPaywall) {
-          setNotice(
-            'Todavía no figura acreditada la suscripción en Mercado Pago. Si recién terminaste el proceso, aguardá unos segundos y volvé a verificar.',
-          )
-        }
       }
     } catch (err) {
       setError((err as Error).message)
@@ -104,8 +97,6 @@ export default function SubscriptionGate() {
   return (
     <div className="auth-screen gradient-bg">
       <div className="auth-card subscription-gate-card">
-        <span className="tg-badge">AlphaGroup</span>
-
         {isExpired ? (
           <>
             <h1>Tu suscripción venció.</h1>
@@ -127,7 +118,6 @@ export default function SubscriptionGate() {
             </h1>
             <p>
               Accedé a tu cartera de inversiones, alertas de Telegram, candidatos de rebote, préstamos y objetivos.
-              {trialDays > 0 && ' Hoy no se te cobra nada y podés cancelar cuando quieras.'}
             </p>
           </>
         )}
@@ -149,6 +139,7 @@ export default function SubscriptionGate() {
           <div className="subscription-gate-actions">
             {plan?.checkoutUrl && (
               <a href={plan.checkoutUrl} className="google-btn subscription-cta">
+                <IconMercadoPago size={20} />
                 {isExpired
                   ? 'Renovar en Mercado Pago'
                   : trialDays > 0
@@ -167,7 +158,6 @@ export default function SubscriptionGate() {
           </div>
         )}
 
-        {notice && <p className="auth-note">{notice}</p>}
         {error && <p className="error">{error}</p>}
 
         {user?.email && (
